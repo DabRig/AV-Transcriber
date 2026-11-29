@@ -194,3 +194,49 @@ def test_page_is_platform_aware():
     html = (ROOT / "avtool" / "gui" / "static" / "index.html").read_text()
     assert 'src="platform.js"' in html and html.index("platform.js") < html.index("app.js")
     assert 'data-os="win"' in html and 'data-os="mac"' in html
+
+
+def test_time_left_is_estimated_during_the_first_file(monkeypatch):
+    """V2.1 bug: TIME LEFT said CALC… until the first file finished (an hour for a
+    long recording). It is now estimated from the speed so far, weighted by audio."""
+    clock = [1000.0]
+    monkeypatch.setattr(srv.time, "time", lambda: clock[0])
+    state = srv.AppState(backend_choice="test")
+    state.running = True
+    state.items = {"a": srv.Item(id="a", path="/x/long.m4a", name="long.m4a", folder="/x", duration=3600),
+                   "b": srv.Item(id="b", path="/x/short.m4a", name="short.m4a", folder="/x", duration=600)}
+    state.batch = {"index": 0, "total": 2, "fraction": 0.0, "eta": None, "current": None}
+    state._on_event("batch", {"index": 1, "total": 2, "fraction": 0.0, "eta": None,
+                              "audio_total": 4200.0, "audio_done": 0.0})
+    state._on_event("file", {"path": "/x/long.m4a", "state": "running"})
+    assert state.snapshot()["batch"]["eta"] is None  # too early to guess
+
+    # 60 s in, 25% of the long file transcribed: 8% extract + 90% * 25% = 30.5% of 3600 s
+    clock[0] += 60
+    state._on_event("progress", {"path": "/x/long.m4a", "stage": "transcribe", "fraction": 0.25})
+    snap = state.snapshot()["batch"]
+    assert snap["fraction"] == pytest.approx(0.305 * 3600 / 4200)  # weighted by audio length
+    done = 0.305 * 3600
+    assert snap["eta"] == pytest.approx((4200 - done) / (done / 60))
+
+    clock[0] += 10  # between updates it counts down
+    assert state.snapshot()["batch"]["eta"] == pytest.approx(snap["eta"] - 10)
+    state.running = False
+    assert state.snapshot()["batch"]["eta"] is None
+
+
+def test_help_links_open_only_known_addresses(app, monkeypatch):
+    opened = []
+    monkeypatch.setattr(srv.webbrowser, "open", lambda url: opened.append(url))
+    assert call(app, "/api/link", {"name": "coffee"})["ok"] is True
+    with pytest.raises(urllib.error.HTTPError) as err:
+        call(app, "/api/link", {"name": "https://example.com"})
+    assert err.value.code == 404
+    for _ in range(50):
+        if opened:
+            break
+        time.sleep(0.05)
+    assert opened == ["https://buymeacoffee.com/sebastiansuccess"]
+    links = call(app, "/api/state")["links"]
+    assert "github" in links and "coffee" in links
+    assert ("paypal" in links) == bool(srv.LINKS["paypal"])  # hidden until it has an address

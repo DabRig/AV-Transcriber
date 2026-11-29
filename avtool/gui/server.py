@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from collections import deque
 from dataclasses import asdict, dataclass, field
 from http import HTTPStatus
@@ -24,7 +25,7 @@ from pathlib import Path
 from typing import Callable, Optional
 from urllib.parse import parse_qs, urlparse
 
-from .. import __version__
+from .. import LINKS, __version__
 from ..backends import is_apple_silicon, make_backend, resolve_backend
 from ..batch import Settings, run
 from ..cli import DEFAULT_CONFIG, PROJECT_DIR, load_config
@@ -38,7 +39,11 @@ GUI_SETTINGS = PROJECT_DIR / "gui_settings.json"
 MODELS = ["small", "medium", "large-v3-turbo"]
 EDITABLE = ("model", "lang", "captions", "boost_quiet", "recursive", "force",
             "keep_awake", "out", "formats", "tour_done", "text_scale")
-ALWAYS_EDITABLE = {"tour_done", "text_scale"}  # not transcription settings: fine mid-batch
+ALWAYS_EDITABLE = {"tour_done", "text_scale"}
+# TIME LEFT appears once the batch has run this long (model loading not counted)
+# and some audio has been transcribed, so the first guess isn't wild.
+ETA_MIN_ELAPSED = 8.0
+ETA_SMOOTHING = 0.3  # share of each new measurement in the running estimate  # not transcription settings: fine mid-batch
 TEXT_SCALES = (1.0, 1.2, 1.35, 1.5)
 
 
@@ -345,7 +350,12 @@ class AppState:
                         item.note = j["note"]
             elif kind == "batch":
                 self.loading = False
-                self.batch.update({k: data[k] for k in ("index", "total", "fraction", "eta")})
+                self.batch.update({k: data[k] for k in ("index", "total", "fraction")})
+                self.batch["audio_total"] = float(data.get("audio_total") or 0)
+                self.batch["audio_done"] = float(data.get("audio_done") or 0)
+                self.batch["audio_now"] = self.batch["audio_done"]
+                self.batch.setdefault("t0", time.time())  # the clock starts once the model is loaded
+                self._update_eta()
             elif kind == "file":
                 item = self._find(data["path"])
                 if item:
@@ -374,9 +384,42 @@ class AppState:
         stage_start = {"extract": 0.0, "transcribe": 0.08, "write": 0.98}
         stage_size = {"extract": 0.08, "transcribe": 0.90, "write": 0.02}
         within = stage_start.get(current.stage, 0) + stage_size.get(current.stage, 0) * current.fraction
-        index = max(self.batch.get("index", 1), 1)
-        count = max(self.batch.get("total", 1), 1)
-        self.batch["fraction"] = min(((index - 1) + within) / count, 1.0)
+        total_audio = self.batch.get("audio_total") or 0
+        if total_audio > 0 and current.duration:
+            # Weighted by audio length: a 56-minute file counts more than a 15-minute one.
+            now = self.batch.get("audio_done", 0.0) + current.duration * within
+            self.batch["audio_now"] = min(now, total_audio)
+            self.batch["fraction"] = min(now / total_audio, 1.0)
+        else:
+            index = max(self.batch.get("index", 1), 1)
+            count = max(self.batch.get("total", 1), 1)
+            self.batch["fraction"] = min(((index - 1) + within) / count, 1.0)
+        self._update_eta()
+
+    def _update_eta(self) -> None:
+        """Re-estimate the time left from the speed so far (audio seconds per second).
+
+        Called on each progress update; between updates the estimate simply counts
+        down (see _eta_now). New measurements are blended in gently, so the number
+        doesn't jump around."""
+        b = self.batch
+        total, done, t0 = b.get("audio_total") or 0, b.get("audio_now") or 0, b.get("t0")
+        if not t0 or total <= 0 or done <= 0:
+            return
+        now = time.time()
+        elapsed = now - t0
+        if elapsed < ETA_MIN_ELAPSED:
+            return
+        measured = (total - done) / (done / elapsed)
+        projected = self._eta_now(now)
+        b["eta"] = measured if projected is None else projected + ETA_SMOOTHING * (measured - projected)
+        b["eta_at"] = now
+
+    def _eta_now(self, now: Optional[float] = None) -> Optional[float]:
+        eta, at = self.batch.get("eta"), self.batch.get("eta_at")
+        if eta is None or at is None:
+            return None
+        return max(eta - ((now or time.time()) - at), 0.0)
 
     # ---- transcripts
     def transcript(self, item_id: str) -> dict:
@@ -432,13 +475,14 @@ class AppState:
                 "loading": self.loading,
                 "stopping": self.running and self.stop.is_set(),
                 "items": items,
-                "batch": dict(self.batch),
+                "batch": {**self.batch, "eta": self._eta_now() if self.running else None},
                 "last_run": self.last_run,
                 "settings": dict(self.settings),
                 "engine": dict(self.engine),
                 "queued_audio": audio,
                 "log": [{"n": n, "text": t} for n, t in self.log if n > since],
                 "log_seq": self.log_seq,
+                "links": sorted(k for k, v in LINKS.items() if v),
                 "dialogs": self.dialogs is not None or sys.platform == "darwin",
                 "platform": "win" if sys.platform == "win32" else ("mac" if sys.platform == "darwin" else "other"),
             }
@@ -575,6 +619,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             if url.path == "/api/start":
                 return self._json(app.start())
+            if url.path == "/api/link":
+                # Only the fixed links in avtool.LINKS: the page can't open other web addresses.
+                target = LINKS.get(str(body.get("name", "")))
+                if not target:
+                    return self._json({"error": "unknown link"}, 404)
+                threading.Thread(target=webbrowser.open, args=(target,), daemon=True).start()
+                return self._json({"ok": True})
             if url.path == "/api/stop":
                 app.request_stop()
                 return self._json({"ok": True})

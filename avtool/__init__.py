@@ -10,6 +10,6 @@ LINKS = {
     "github": PROJECT_URL,
     "changelog": PROJECT_URL + "/blob/main/docs/CHANGELOG.md",
     "coffee": "https://buymeacoffee.com/sebastiansuccess",
-    "paypal": "",  # PayPal link (e.g. https://paypal.me/yourname); its button stays hidden while empty
+    "paypal": "https://paypal.me/sespinosa0001",  # an empty value hides the PayPal button
 }
 

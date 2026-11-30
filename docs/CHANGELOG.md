@@ -2,7 +2,7 @@
 
 All notable changes to AV Transcriber. Newest first.
 
-## 2.2.5 — Brief progress and time left
+## 2.2.5 — Brief progress and time left, a coin-spin logo
 
 - The BRIEF tab now shows **PROGRESS · ELAPSED · TIME LEFT** while a brief is
   made, and the bar keeps moving. Before, it only moved once words appeared,
@@ -15,12 +15,15 @@ All notable changes to AV Transcriber. Newest first.
   remembered between briefs (in the app data folder, `brief_speeds.json`).
   The very first brief on a computer shows "--:--:--" until the first words
   appear, because there is nothing to measure yet.
-
-## 2.2.4 — The logo spins left to right
-
 - The S logo in the drop zone now spins 360° from left to right, like a coin
   turning on a table, once every 8 seconds (2.2.3 tumbled it top-over-bottom).
   It stays still when "Reduce motion" / "Animation effects" is off.
+
+## 2.2.4 — PayPal in Help
+
+- **Help › Privacy & updates** now shows the PayPal button next to Buy Me a
+  Coffee. It opens paypal.me in your web browser; the app itself still never
+  goes online for transcription.
 
 ## 2.2.3 — A 3D logo turn
 

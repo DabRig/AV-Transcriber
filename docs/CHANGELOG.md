@@ -2,6 +2,13 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.2.3 — A 3D logo turn
+
+- The S logo in the drop zone now turns in 3D, front to back: its top edge
+  tips toward you, it goes edge-on, shows its back, and comes round again,
+  once every 12 seconds. (2.2.2 turned it flat, counterclockwise.) It stays
+  still when the computer's "Reduce motion" / "Animation effects" setting is off.
+
 ## 2.2.2 — Setup offers local AI
 
 - The normal setup (and so every update) now ends by **offering** to set up

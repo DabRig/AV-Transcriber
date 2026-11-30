@@ -398,8 +398,11 @@ def local_status(local_model: str = "", start: bool = False) -> dict:
     if not version and start and start_ollama():
         version = ollama_version()
     models = installed_models() if version else []
+    path = find_ollama()
     return {
-        "installed": bool(version or find_ollama()),
+        "installed": bool(version or path),
+        "path": path or "",
+        "models": models,
         "running": bool(version),
         "version": version or "",
         "memory": memory["text"],
@@ -520,9 +523,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     from .cli import DEFAULT_CONFIG, load_config
     cfg = load_config(DEFAULT_CONFIG)
     if args.status:
-        s = local_status()
+        s = local_status(start=True)
         from .appdata import load_key
         print(f"LOCAL:  {'ready' if s['model_ready'] else 'not set up'} · {s['model']} · {s['memory']}")
+        print(f"        Ollama program: {s['path'] or 'not found'}")
+        print(f"        Ollama running: {('yes, version ' + s['version']) if s['running'] else 'no'}")
+        print(f"        Models downloaded: {', '.join(s['models']) or 'none'}")
         print(f"CLAUDE: {'API key saved' if load_key() else 'no API key saved'}")
         return 0
     if not args.files:

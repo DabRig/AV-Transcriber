@@ -73,6 +73,11 @@
       <div class="drop-overlay" id="drop-overlay"><span>RELEASE TO ADD</span></div>
     </section>
 
+    <!-- Divider: drag to share the width between the two panels -->
+    <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" tabindex="0"
+         aria-label="Panel divider. Drag, or use the arrow keys, to resize the panels"
+         title="Drag to resize the panels · double-click to split 50 / 50"><span class="grip"></span></div>
+
     <!-- Side panel with tabs -->
     <section class="side panel" aria-label="Controls">
       <nav class="tabs" role="tablist">
@@ -346,6 +351,7 @@
         <dl class="defs">
           <dt>ENGINE light</dt><dd>Which transcriber runs your files. <span data-os="mac">On Apple-silicon Macs (M1 or newer) it says <b>MLX · APPLE GPU</b> (the fast one).</span><span data-os="win">With an NVIDIA graphics card it says <b>CUDA · NVIDIA GPU</b> (the fast one). <b>CPU</b> means the graphics card isn't being used; see Troubleshooting.</span> Red means something isn't installed; see Troubleshooting.</dd>
           <dt>MODEL light</dt><dd>The speech model in use. Blue = downloaded and works offline. Amber = it downloads once (internet needed) the first time you press START.</dd>
+          <dt>Panel divider</dt><dd>The thin bar between the queue rack and the side panel. Drag it left or right to give either panel more room. Double-click it to go back to 50 / 50. With the keyboard: click it, then use <kbd>←</kbd> <kbd>→</kbd>. The app remembers the width.</dd>
           <dt>NETWORK · LOCAL ONLY</dt><dd>Nothing is being uploaded. It turns amber and says <b>ONLINE · CLAUDE</b> only while a CLAUDE brief sends transcript text to Anthropic, or <b>ONLINE · DOWNLOAD</b> while the local brief model downloads.</dd>
         </dl>
       </section>
@@ -555,7 +561,8 @@
           <dt>A file shows NO AUDIO</dt><dd>That video has no sound track (screen recordings sometimes don't). Nothing to transcribe.</dd>
           <dt>Model download is stuck</dt><dd>Check the internet connection, then press START again; it continues the download.</dd>
           <dt>Text repeats, or lines appear over silence</dt><dd>The app filters most of these automatically. Note the file and time and let your developer know.</dd>
-          <dt>BRIEF says "Not set up yet" (LOCAL)</dt><dd>Run the one-time local AI setup (Help › Brief), then click <kbd>CHECK AGAIN</kbd>.</dd>
+          <dt>BRIEF says "Not set up yet" (LOCAL)</dt><dd>Run the one-time local AI setup (Help › Brief), then click <kbd>CHECK AGAIN</kbd>. If you already ran it, read the end of its log: <code data-os="win">%LOCALAPPDATA%\AV Transcriber\setup_local_ai.log</code><code data-os="mac">~/Library/Logs/AV Transcriber setup_local_ai.log</code>. The "Check" part at the end lists where Ollama is, whether it runs and which models are downloaded.</dd>
+          <dt>LOCAL picks a small model on a PC with a big NVIDIA card</dt><dd>The status line shows what the app found, e.g. "NVIDIA · 12 GB graphics memory". If it says "No supported GPU", update the NVIDIA driver, restart, and click <kbd>CHECK AGAIN</kbd>.</dd>
           <dt>BRIEF says "installed but not running"</dt><dd>Click <kbd>CHECK AGAIN</kbd>: the app starts Ollama. <span data-os="mac">Or open Ollama from Applications.</span><span data-os="win">Or open Ollama from the Start menu.</span></dd>
           <dt>A LOCAL brief is very slow</dt><dd>The model may be running on the processor instead of the graphics chip. Close other big apps, or use CLAUDE for long calls.</dd>
           <dt>CLAUDE says the API key isn't accepted</dt><dd>Create a new key at console.anthropic.com › API keys, paste it in the BRIEF tab and click SAVE KEY. "Out of credit" means you need to add credit under Billing.</dd>
@@ -573,7 +580,7 @@
           <tr><td><kbd>⌘</kbd> <kbd>.</kbd></td><td>STOP</td></tr>
           <tr><td><kbd>?</kbd></td><td>Open this Help Center</td></tr>
           <tr><td><kbd>esc</kbd></td><td>Close Help or the tour</td></tr>
-          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / next in the tour; turn the QUALITY knob when it's selected</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / next in the tour; turn the QUALITY knob or move the panel divider when it's selected</td></tr>
         </table>
       </section>
 

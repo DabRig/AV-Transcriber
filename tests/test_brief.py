@@ -478,3 +478,32 @@ def test_scripts_keep_personal_files_and_windows_line_endings():
         assert raw.count(b"\r\n") == raw.count(b"\n"), bat.name  # CRLF on every line
     assert "brief_prompts.toml" not in (ROOT / "setup_mac.command").read_text()  # normal setup: no model download
     assert "ollama" not in (ROOT / "setup_windows.ps1").read_text().lower()
+
+
+def test_panel_split_setting(app):
+    assert call(app, "/api/state")["settings"]["split"] == 0.5           # 50 / 50 by default
+    assert call(app, "/api/settings", {"split": 0.66})["split"] == 0.66
+    assert call(app, "/api/settings", {"split": 5})["split"] == 0.8      # kept within 20–80 %
+    assert call(app, "/api/settings", {"split": "wide"})["split"] == 0.8
+    html = (ROOT / "avtool" / "gui" / "static" / "index.html").read_text()
+    assert 'id="splitter"' in html and 'role="separator"' in html
+    assert html.index('class="rack') < html.index('id="splitter"') < html.index('class="side')
+
+
+def test_finds_ollama_and_vram_on_windows_without_path(monkeypatch, tmp_path):
+    """V2.2.0 on a PC: an app opened before Ollama was installed didn't see it,
+    and a PC whose nvidia-smi couldn't be found got the smallest model."""
+    exe = tmp_path / "Program Files" / "Ollama" / "ollama.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("")
+    monkeypatch.setattr(brief_engines.shutil, "which", lambda name: None)
+    monkeypatch.setattr(brief_engines.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "empty"))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "Program Files"))
+    monkeypatch.setenv("WINDIR", str(tmp_path / "Windows"))
+    monkeypatch.setattr(brief_engines, "_windows_path_dirs", lambda: [])
+    assert brief_engines.find_ollama() == str(exe)
+
+    monkeypatch.setattr(brief_engines, "_nvidia_vram_registry_gb", lambda: 12.0)
+    assert brief_engines._nvidia_vram_gb() == 12.0                  # no nvidia-smi: the registry answers
+    assert brief_engines.choose_local_model({"kind": "nvidia", "gb": 12.0}).name == "qwen3:8b"

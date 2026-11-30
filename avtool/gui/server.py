@@ -40,16 +40,17 @@ STATIC = Path(__file__).resolve().parent / "static"
 GUI_SETTINGS = PROJECT_DIR / "gui_settings.json"
 MODELS = ["small", "medium", "large-v3-turbo"]
 EDITABLE = ("model", "lang", "captions", "boost_quiet", "recursive", "force",
-            "keep_awake", "out", "formats", "tour_done", "text_scale",
+            "keep_awake", "out", "formats", "tour_done", "text_scale", "split",
             "brief_engine", "brief_type", "your_name", "brief_followup", "brief_after")
 # Not transcription settings: these can change while a batch runs.
-ALWAYS_EDITABLE = {"tour_done", "text_scale", "brief_engine", "brief_type", "your_name",
+ALWAYS_EDITABLE = {"tour_done", "text_scale", "split", "brief_engine", "brief_type", "your_name",
                    "brief_followup", "brief_after"}
 # TIME LEFT appears once the batch has run this long (model loading not counted)
 # and some audio has been transcribed, so the first guess isn't wild.
 ETA_MIN_ELAPSED = 8.0
 ETA_SMOOTHING = 0.3  # share of each new measurement in the running estimate
 TEXT_SCALES = (1.0, 1.2, 1.35, 1.5)
+SPLIT_RANGE = (0.2, 0.8)  # the queue rack's share of the width; the side panel gets the rest
 
 
 # ---------------------------------------------------------------- state
@@ -103,6 +104,7 @@ class AppState:
             "formats": [f for f in self.config["formats"] if f in FORMATS],
             "tour_done": False,
             "text_scale": 1.2,
+            "split": 0.5,                                    # the two panels share the width 50 / 50
             "brief_engine": "local",                         # LOCAL by default: free and offline
             "brief_type": str(self.config.get("brief_type") or "general"),
             "your_name": clean_name(self.config.get("your_name") or ""),
@@ -138,6 +140,11 @@ class AppState:
                     continue
                 if key == "your_name":
                     value = clean_name(value)
+                if key == "split":
+                    try:
+                        value = round(min(max(float(value), SPLIT_RANGE[0]), SPLIT_RANGE[1]), 4)
+                    except (TypeError, ValueError):
+                        continue
                 if key == "text_scale":
                     try:
                         value = float(value)

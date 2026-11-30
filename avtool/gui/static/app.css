@@ -866,8 +866,10 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .rack, .side { grid-template-columns: minmax(0, 1fr); }
 
 /* Drop zone (V2.2.2): text keeps clear of the dashed edge at any panel width,
-   and the S logo turns slowly inside its orbits (still when Reduce motion is on). */
+   and the S logo tumbles slowly toward the viewer inside its orbits: a 3D turn
+   around its horizontal middle, top edge coming forward (still when Reduce motion is on). */
 .drop-inner { padding: 1.5rem clamp(1.25rem, 8%, 3rem); text-align: center; }
 .drop-title, .drop-sub { text-wrap: balance; }
-.planet .mark { animation: logo-spin 40s linear infinite; }
-@keyframes logo-spin { to { transform: rotate(360deg); } }
+.planet { perspective: 28rem; }
+.planet .mark { animation: logo-tumble 12s linear infinite; backface-visibility: visible; }
+@keyframes logo-tumble { from { transform: rotateX(0deg); } to { transform: rotateX(-360deg); } }

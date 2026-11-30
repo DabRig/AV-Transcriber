@@ -79,6 +79,10 @@ class DemoEngine:
     def complete(self, system, user, max_tokens, on_text, stop):
         name = user.split("\n", 1)[0].removeprefix("Recording: ").strip()
         text = DEMO_BRIEF.replace("{name}", name)
+        for _ in range(30):  # "reading" for 3 s, like a real model, before the first word
+            if stop.is_set():
+                raise BriefError("Stopped.")
+            time.sleep(0.1)
         for i in range(0, len(text), 12):
             if stop.is_set():
                 raise BriefError("Stopped.")
@@ -95,6 +99,7 @@ class BriefManager:
         self.stop = threading.Event()
         self.thread: Optional[threading.Thread] = None
         self.job: Optional[dict] = None
+        self.pace = None  # the running brief's pace tracker: progress and TIME LEFT on demand
         self.last: Optional[dict] = None
         self.local: dict = {"checked": False}
         self.pull: Optional[dict] = None
@@ -108,6 +113,8 @@ class BriefManager:
     def snapshot(self) -> dict:
         with self.lock:
             job = dict(self.job) if self.job else None
+            if job and self.pace and job.get("state") == "running":
+                job.update(self.pace.now())  # overall, eta, elapsed, phase, estimating
             return {
                 "job": job,
                 "queue": [q["id"] for q in self.queue],
@@ -268,6 +275,9 @@ class BriefManager:
             transcript = load_transcript(Path(task["json"]))
 
             def progress(info: dict) -> None:
+                if "pace" in info:
+                    self.pace = info["pace"]
+                    return
                 job.update({k: v for k, v in info.items() if k in ("step", "steps", "label", "fraction")})
                 if "preview" in info:
                     job["preview"] = info["preview"][-MAX_PREVIEW:]
@@ -288,6 +298,7 @@ class BriefManager:
         finally:
             with self.lock:
                 self.job = None
+                self.pace = None
 
     # ---- reading a finished brief
     def read(self, item_id: str) -> dict:

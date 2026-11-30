@@ -79,7 +79,8 @@
     } catch (err) {
       $("#now-text").textContent = "ENGINE NOT RESPONDING — RESTART THE APP";
     }
-    pollTimer = setTimeout(poll, state && state.running ? 500 : 1500);
+    const briefing = state && state.brief && (state.brief.job || (state.brief.pull && state.brief.pull.state === "running"));
+    pollTimer = setTimeout(poll, state && (state.running || briefing) ? 500 : 1500);
   }
 
   // ------------------------------------------------------------- render
@@ -824,12 +825,17 @@
     const prog = $("#brief-progress");
     if (job && prog.hidden) prog.scrollIntoView({ block: "nearest" });  // show the progress as it starts
     prog.hidden = !job;
+    briefJob = job ? { ...job, at: Date.now() } : null;
     if (job) {
       const steps = Math.max(job.steps || 1, 1);
-      const frac = Math.min(((Math.max(job.step || 1, 1) - 1) + (job.fraction || 0)) / steps, 1);
+      const frac = job.overall != null ? job.overall
+        : Math.min(((Math.max(job.step || 1, 1) - 1) + (job.fraction || 0)) / steps, 1);
       $("#brief-bar").style.width = (frac * 100).toFixed(1) + "%";
+      $("#brief-bar").parentElement.classList.toggle("reading", job.state === "running" && job.phase !== "writing");
+      $("#brief-pct").textContent = String(Math.round(frac * 100)).padStart(3, "0") + "%";
       const who = job.engine === "claude" ? "CLAUDE · ONLINE" : "LOCAL";
       $("#brief-progress-text").textContent = `${job.name} · ${who} · ${job.label || ""}` + (steps > 1 ? ` · STEP ${job.step}/${steps}` : "");
+      tickBriefClock();
       if (job.id === briefSel && job.preview) {
         const out = $("#brief-out");
         out.classList.add("live");
@@ -846,6 +852,24 @@
     }
     if (briefSel !== briefLoaded && !(job && job.id === briefSel)) loadBrief(false);
   }
+
+  // Elapsed and TIME LEFT tick every second between status updates.
+  let briefJob = null;
+  function tickBriefClock() {
+    const j = briefJob;
+    if (!j) return;
+    const since = (Date.now() - j.at) / 1000;
+    const elapsed = j.state === "running" && j.elapsed != null ? j.elapsed + since : Math.max(0, Date.now() / 1000 - j.started);
+    $("#brief-elapsed").textContent = hms(elapsed);
+    const eta = $("#brief-eta");
+    const waiting = j.state !== "running";
+    eta.textContent = waiting || j.estimating || j.eta == null ? "--:--:--" : hms(Math.max(j.eta - since, 0));
+    eta.classList.toggle("calc", !waiting && !!j.estimating);
+    eta.parentElement.title = waiting ? "Waits for the transcription to finish"
+      : j.estimating ? "Estimating… the first brief on this computer measures its speed"
+      : "Estimated time until the brief is ready";
+  }
+  setInterval(tickBriefClock, 1000);
 
   const loadBrief = guard(async (force) => {
     const id = briefSel;

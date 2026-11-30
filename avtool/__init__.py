@@ -1,7 +1,7 @@
 """AV Transcriber — free, offline batch transcription for video and audio files."""
 
 APP_NAME = "AV Transcriber"
-__version__ = "2.2.4"  # V2.2.4: PayPal button in Help
+__version__ = "2.2.5"  # V2.2.5: BRIEF progress, elapsed time and time left
 
 # Links shown in Help › Privacy & updates. The app only ever opens these, in the
 # computer's normal web browser.

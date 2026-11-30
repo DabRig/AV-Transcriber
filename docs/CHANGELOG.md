@@ -2,6 +2,23 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.2.5 — Brief progress and time left, a coin-spin logo
+
+- The BRIEF tab now shows **PROGRESS · ELAPSED · TIME LEFT** while a brief is
+  made, and the bar keeps moving. Before, it only moved once words appeared,
+  so a local model that was still reading the transcript (or loading into
+  memory) looked stuck at 0%.
+- The steps say what is happening: "Reading the whole transcript", then
+  "Writing the brief" (or "Reading part 2 of 4" / "Making notes on part 2 of 4").
+  While the AI reads, the bar shimmers.
+- TIME LEFT is based on this computer's measured reading and writing speed,
+  remembered between briefs (in the app data folder, `brief_speeds.json`).
+  The very first brief on a computer shows "--:--:--" until the first words
+  appear, because there is nothing to measure yet.
+- The S logo in the drop zone now spins 360° from left to right, like a coin
+  turning on a table, once every 8 seconds (2.2.3 tumbled it top-over-bottom).
+  It stays still when "Reduce motion" / "Animation effects" is off.
+
 ## 2.2.4 — PayPal in Help
 
 - **Help › Privacy & updates** now shows the PayPal button next to Buy Me a

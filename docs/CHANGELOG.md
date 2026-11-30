@@ -2,6 +2,12 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.2.4 — The logo spins left to right
+
+- The S logo in the drop zone now spins 360° from left to right, like a coin
+  turning on a table, once every 8 seconds (2.2.3 tumbled it top-over-bottom).
+  It stays still when "Reduce motion" / "Animation effects" is off.
+
 ## 2.2.3 — A 3D logo turn
 
 - The S logo in the drop zone now turns in 3D, front to back: its top edge

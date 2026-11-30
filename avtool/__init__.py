@@ -1,7 +1,7 @@
 """AV Transcriber — free, offline batch transcription for video and audio files."""
 
 APP_NAME = "AV Transcriber"
-__version__ = "2.2.3"  # V2.2.3: the drop-zone logo tumbles toward you in 3D
+__version__ = "2.2.4"  # V2.2.4: the drop-zone logo spins left to right, like a coin
 
 # Links shown in Help › Privacy & updates. The app only ever opens these, in the
 # computer's normal web browser.

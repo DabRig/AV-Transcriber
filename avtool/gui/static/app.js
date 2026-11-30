@@ -1,4 +1,4 @@
-/* AV Transcriber · V2.0
+/* AV Transcriber · V2.2
    The page polls the local engine for state and sends button presses back.
    Everything goes to 127.0.0.1 (this Mac) with a per-launch secret key. */
 (() => {
@@ -93,6 +93,7 @@
     renderSettings(s, prev);
     renderLog(s);
     renderViewerOptions(s);
+    renderBrief(s, prev);
     if (prev && prev.running && !s.running) onBatchEnd(s);
     if (!prev) document.dispatchEvent(new CustomEvent("avtool:first-state", { detail: s }));
   }
@@ -110,6 +111,16 @@
       $("#engine-label").textContent = e.label || e.backend.toUpperCase();
       led.className = "led on";
     }
+    // NETWORK: honest about the two moments the app goes online (Claude briefs, model download).
+    const online = s.network === "online";
+    const b = s.brief || {};
+    $("#readout-net").classList.toggle("online", online);
+    $("#led-net").className = "led " + (online ? "warn pulse" : "on");
+    $("#net-label").textContent = !online ? "LOCAL ONLY"
+      : (b.pull && b.pull.state === "running" ? "ONLINE · DOWNLOAD" : "ONLINE · CLAUDE");
+    $("#readout-net").title = !online ? "Nothing is uploaded"
+      : (b.pull && b.pull.state === "running" ? "Downloading the local brief model (one time)"
+        : "Sending transcript text (not audio) to Anthropic's Claude");
     $("#model-label").textContent = (s.settings.model || "").toUpperCase();
     $("#led-model").className = "led " + (e.checked ? (e.model_ready ? "on" : "warn") : "");
     $("#led-model").parentElement.title = e.model_ready ? "Model downloaded — works offline"
@@ -595,6 +606,326 @@
     }));
   }
 
+  // ------------------------------------------------------------- brief
+  // A tiny Markdown reader for briefs. It builds elements with textContent only,
+  // so nothing in a brief can run as code on the page.
+  function inline(parent, text) {
+    const re = /(\*\*[^*]+\*\*|`[^`]+`|_[^_]+_)/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) parent.append(text.slice(last, m.index));
+      const tok = m[0];
+      const el = document.createElement(tok[0] === "*" ? "b" : tok[0] === "`" ? "code" : "i");
+      el.textContent = tok.slice(tok[0] === "*" ? 2 : 1, tok[0] === "*" ? -2 : -1);
+      parent.append(el);
+      last = m.index + tok.length;
+    }
+    if (last < text.length) parent.append(text.slice(last));
+  }
+  function renderMarkdown(box, md) {
+    box.innerHTML = "";
+    let list = null, para = null;
+    const close = () => { list = null; para = null; };
+    for (const raw of md.split("\n")) {
+      const line = raw.trimEnd();
+      let m;
+      if (!line.trim()) { close(); continue; }
+      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+        close();
+        const h = document.createElement("h" + Math.min(m[1].length, 3));
+        inline(h, m[2]);
+        box.appendChild(h);
+      } else if ((m = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/))) {
+        para = null;
+        if (!list) { list = document.createElement(/^\s*\d/.test(line) ? "ol" : "ul"); box.appendChild(list); }
+        const li = document.createElement("li");
+        inline(li, m[1]);
+        list.appendChild(li);
+      } else {
+        list = null;
+        if (!para) {
+          para = document.createElement("p");
+          if (/^_.*_$/.test(line.trim())) para.className = "meta";
+          box.appendChild(para);
+        } else para.append(" ");
+        inline(para, line.trim());
+      }
+    }
+  }
+
+  let briefSel = null;          // selected transcript (item id)
+  let briefView = null;         // the brief shown: {id, exists, text, path}
+  let briefLoaded = null;       // id whose brief was last fetched
+  let briefChecked = false;
+  let briefTypesKey = "";
+
+  const PT = (t) => (window.AVLocale ? window.AVLocale.t(t) : t);
+
+  function localStatus(b) {
+    const l = b.local || {}, pull = b.pull;
+    if (pull && pull.state === "running") {
+      return ["warn pulse", `Downloading ${pull.model}… ${Math.round((pull.fraction || 0) * 100)}% (about ${pull.size_gb} GB, one time)`, false];
+    }
+    if (!l.checked) return ["on pulse", "Checking the local AI…", false];
+    if (l.error) return ["bad", "Couldn't check the local AI: " + l.error, true];
+    if (!l.installed) return ["bad", "Not set up yet. Click SET UP LOCAL AI to see how (free, one time).", true];
+    if (!l.running) return ["warn", "The local AI (Ollama) is installed but not running. Click CHECK AGAIN to start it.", false];
+    if (!l.model_ready) return ["warn", `Ready to download ${l.model} (about ${l.model_size_gb} GB, one time) · ${l.memory}`, true];
+    return ["on", `Ready · ${l.model_label} · reads about ${Number(l.context).toLocaleString()} tokens at once · ${l.memory}`, false];
+  }
+
+  function renderBrief(s, prev) {
+    const b = s.brief;
+    if (!b) return;
+    const st = s.settings;
+    const engine = st.brief_engine || "local";
+    setSeg($("#brief-engine"), engine);
+    $("#brief-local").hidden = engine !== "local";
+    $("#brief-claude").hidden = engine !== "claude";
+
+    const [led, text, setup] = localStatus(b);
+    $("#brief-local-led").className = "led " + led;
+    $("#brief-local-text").textContent = text;
+    $("#btn-brief-setup").hidden = !setup;
+    $("#btn-brief-setup").textContent = b.local && b.local.running && !b.local.model_ready ? "DOWNLOAD MODEL…" : "SET UP LOCAL AI";
+
+    const c = b.claude || {};
+    $("#brief-key-led").className = "led " + (c.has_key ? "on" : "warn");
+    $("#brief-key-text").textContent = c.has_key
+      ? `API key saved (${c.hint}) · kept in this computer's private app folder, never in the AV Transcriber folder`
+      : "No API key saved. Get one at console.anthropic.com › API keys, then paste it here.";
+    $("#btn-brief-key-remove").hidden = !c.has_key;
+
+    const types = b.types || [];
+    const key = types.map((t) => t.id + ":" + t.label).join("|");
+    if (key !== briefTypesKey) {
+      briefTypesKey = key;
+      const seg = $("#brief-type");
+      seg.innerHTML = "";
+      types.forEach((t) => {
+        const btn = document.createElement("button");
+        btn.dataset.value = t.id;
+        btn.textContent = t.label.toUpperCase();
+        seg.appendChild(btn);
+      });
+    }
+    setSeg($("#brief-type"), st.brief_type);
+    if (document.activeElement !== $("#brief-name")) $("#brief-name").value = st.your_name || "";
+    $("#brief-after").checked = !!st.brief_after;
+    const typeLabel = (types.find((t) => t.id === st.brief_type) || { label: st.brief_type }).label;
+    $("#brief-options-sum").textContent = [typeLabel, st.your_name ? "YOU: " + st.your_name : "NAME NOT SET",
+      st.brief_followup ? "+ FOLLOW-UP" : "", st.brief_after ? "AUTO" : ""].filter(Boolean).join(" · ").toUpperCase();
+    if (!prev || !prev.brief) $("#brief-options").open = !st.your_name;  // open until the name is set
+
+    // The list of finished transcripts.
+    const done = s.items.filter((i) => i.status === "done");
+    const list = $("#brief-list");
+    if (!done.some((i) => i.id === briefSel)) briefSel = done.length ? done[0].id : null;
+    const listKey = done.map((i) => `${i.id}:${i.has_brief}:${i.id === briefSel}`).join(",") + "|" + b.queue.join(",") + "|" + (b.job ? b.job.id : "");
+    if (list.dataset.key !== listKey) {
+      list.dataset.key = listKey;
+      list.innerHTML = "";
+      if (!done.length) list.innerHTML = '<div class="empty">Finished transcripts appear here.</div>';
+      done.forEach((i) => {
+        const row = document.createElement("button");
+        row.className = "brief-item" + (i.id === briefSel ? " on" : "");
+        row.dataset.id = i.id;
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", String(i.id === briefSel));
+        const name = document.createElement("b");
+        name.textContent = i.name;
+        name.title = i.path;
+        const tag = document.createElement("small");
+        const working = b.job && b.job.id === i.id, waiting = b.queue.includes(i.id);
+        tag.textContent = working ? "WORKING…" : waiting ? "QUEUED" : i.has_brief ? "✓ BRIEF" : (i.duration_text || "");
+        if (i.has_brief && !working) tag.className = "has";
+        row.append(name, tag);
+        list.appendChild(row);
+      });
+    }
+    $("#brief-count").textContent = done.length ? `${done.length} READY · ${done.filter((i) => i.has_brief).length} WITH BRIEF` : "";
+
+    const job = b.job;
+    $("#btn-brief-make").disabled = !briefSel;
+    $("#btn-brief-stop").hidden = !(job || (b.pull && b.pull.state === "running"));
+    const prog = $("#brief-progress");
+    if (job && prog.hidden) prog.scrollIntoView({ block: "nearest" });  // show the progress as it starts
+    prog.hidden = !job;
+    if (job) {
+      const steps = Math.max(job.steps || 1, 1);
+      const frac = Math.min(((Math.max(job.step || 1, 1) - 1) + (job.fraction || 0)) / steps, 1);
+      $("#brief-bar").style.width = (frac * 100).toFixed(1) + "%";
+      const who = job.engine === "claude" ? "CLAUDE · ONLINE" : "LOCAL";
+      $("#brief-progress-text").textContent = `${job.name} · ${who} · ${job.label || ""}` + (steps > 1 ? ` · STEP ${job.step}/${steps}` : "");
+      if (job.id === briefSel && job.preview) {
+        const out = $("#brief-out");
+        out.classList.add("live");
+        renderMarkdown(out, job.preview);
+        out.scrollTop = out.scrollHeight;
+      }
+    }
+    const pj = prev && prev.brief && prev.brief.job;
+    if (pj && (!job || job.id !== pj.id) && b.last && b.last.id === pj.id) {
+      $("#brief-out").classList.remove("live");
+      if (b.last.ok) toast("Brief ready: " + pj.name);
+      else if (!b.last.stopped) toast(b.last.error, true);
+      if (b.last.id === briefSel) { briefLoaded = null; loadBrief(true); }
+    }
+    if (briefSel !== briefLoaded && !(job && job.id === briefSel)) loadBrief(false);
+  }
+
+  const loadBrief = guard(async (force) => {
+    const id = briefSel;
+    briefLoaded = id;
+    const out = $("#brief-out");
+    out.classList.remove("live");
+    if (!id) { briefView = null; out.innerHTML = '<div class="empty">Pick a transcript, then press MAKE BRIEF.</div>'; updateBriefButtons(); return; }
+    const d = await api(`/api/brief?id=${encodeURIComponent(id)}`);
+    if (briefSel !== id) return;
+    briefView = d;
+    if (d.exists) renderMarkdown(out, d.text);
+    else {
+      const last = state && state.brief && state.brief.last;
+      out.innerHTML = "";
+      const div = document.createElement("div");
+      div.className = "empty" + (last && last.id === id && !last.ok && !last.stopped ? " error" : "");
+      div.textContent = last && last.id === id && !last.ok && !last.stopped ? last.error : "No brief yet for this transcript. Press MAKE BRIEF.";
+      out.appendChild(div);
+    }
+    updateBriefButtons();
+  });
+
+  function updateBriefButtons() {
+    const ok = !!(briefView && briefView.exists);
+    $("#btn-brief-open").disabled = !ok;
+    $("#btn-brief-copy").disabled = !ok;
+    $("#btn-brief-reveal").disabled = !ok;
+  }
+
+  // A small yes/no pop-up; resolves true when the user confirms.
+  function askConfirm(title, text) {
+    const dlg = $("#brief-confirm");
+    $("#brief-confirm-title").textContent = PT(title);
+    $("#brief-confirm-text").textContent = PT(text);
+    dlg.returnValue = "";
+    dlg.showModal();
+    $("#brief-confirm-send").focus();
+    return new Promise((resolve) => dlg.addEventListener("close", () => resolve(dlg.returnValue === "send"), { once: true }));
+  }
+
+  function openSetup() {
+    const l = (state && state.brief && state.brief.local) || {};
+    const body = $("#brief-setup-body");
+    body.innerHTML = "";
+    const p = (text) => { const el = document.createElement("p"); el.textContent = PT(text); body.appendChild(el); return el; };
+    const win = window.AVLocale && window.AVLocale.isWin;
+    const canPull = l.running && !l.model_ready;
+    if (canPull) {
+      p(`This computer: ${l.memory}. The best fit is ${l.model} (${l.model_label}).`);
+      p(`It is a one-time download of about ${l.model_size_gb} GB. It needs internet once; after that, LOCAL briefs work fully offline. The NETWORK light shows ONLINE while it downloads.`);
+    } else {
+      p("LOCAL briefs use Ollama, a free app that runs AI models on this computer. Setting it up is a one-time step:");
+      const ol = document.createElement("ol");
+      ol.className = "tips";
+      const steps = win
+        ? ["Open the AV Transcriber folder in File Explorer.", "Double-click setup_local_ai.bat.", "Follow the messages. It installs Ollama with winget, then asks before downloading the model."]
+        : ["Open Terminal and go to the AV Transcriber folder (cd ~/Documents/AVTool).", "Type: bash setup_local_ai.command and press Return.", "Follow the messages. It installs Ollama with Homebrew, then asks before downloading the model."];
+      steps.forEach((t) => { const li = document.createElement("li"); li.textContent = t; ol.appendChild(li); });
+      body.appendChild(ol);
+      if (l.model) p(`For this computer (${l.memory}) it picks ${l.model}: about ${l.model_size_gb} GB, downloaded once. Your normal transcription setup never downloads it.`);
+      p("Then come back here and click CHECK AGAIN.");
+    }
+    $("#brief-setup-pull").hidden = !canPull;
+    const dlg = $("#brief-setup");
+    dlg.returnValue = "";
+    dlg.showModal();
+    dlg.addEventListener("close", guard(async () => {
+      if (dlg.returnValue === "pull") {
+        const r = await api("/api/brief/pull", {});
+        if (!r.ok) toast(r.error, true); else toast(`Downloading ${r.model} (about ${r.size_gb} GB)…`);
+        poll();
+      }
+    }), { once: true });
+  }
+
+  function bindBrief() {
+    $("#brief-engine").addEventListener("click", guard(async (e) => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.dataset.value === state.settings.brief_engine) return;
+      const changes = { brief_engine: btn.dataset.value };
+      if (btn.dataset.value === "claude" && state.settings.brief_after) {
+        const yes = await askConfirm("Send new transcripts to Claude automatically?",
+          "\"Make a brief after transcribing\" is on. With CLAUDE, the text of each new transcript will be sent to Anthropic when it finishes.");
+        if (!yes) changes.brief_after = false;
+      }
+      saveSetting(changes);
+    }));
+    $("#brief-type").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (btn) saveSetting({ brief_type: btn.dataset.value });
+    });
+    $("#brief-name").addEventListener("change", (e) => saveSetting({ your_name: e.target.value.trim() }));
+    $("#brief-name").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+    $("#brief-after").addEventListener("change", guard(async (e) => {
+      let on = e.target.checked;
+      if (on && state.settings.brief_engine === "claude") {
+        on = await askConfirm("Send new transcripts to Claude automatically?",
+          "With CLAUDE, the text of each new transcript will be sent to Anthropic as soon as it finishes, without asking each time.");
+      }
+      e.target.checked = on;
+      saveSetting({ brief_after: on });
+    }));
+    $("#brief-list").addEventListener("click", (e) => {
+      const row = e.target.closest(".brief-item");
+      if (!row) return;
+      briefSel = row.dataset.id;
+      $("#brief-list").dataset.key = "";
+      renderBrief(state, state);
+    });
+    $("#btn-brief-make").addEventListener("click", guard(async () => {
+      const item = state.items.find((i) => i.id === briefSel);
+      if (!item) return;
+      const engine = state.settings.brief_engine || "local";
+      const body = { id: item.id, engine };
+      if (engine === "claude") {
+        if (!state.brief.claude.has_key) { toast("Paste your Claude API key first (CLAUDE › API key).", true); $("#brief-key").focus(); return; }
+        const yes = await askConfirm("Send this transcript to Claude?",
+          `“${item.name}” (${item.duration_text || "unknown length"}): its transcript text will be sent to Anthropic to write the brief.`);
+        if (!yes) return;
+        body.confirm_online = true;
+      }
+      const r = await api("/api/brief/start", body);
+      if (!r.ok) toast(r.error, true);
+      else toast(engine === "claude" ? "Sending the transcript text to Claude…" : (state.running ? "Brief queued: it starts when transcription finishes" : "Writing the brief on this computer…"));
+      poll();
+    }));
+    $("#btn-brief-stop").addEventListener("click", guard(async () => { await api("/api/brief/stop", {}); poll(); }));
+    $("#btn-brief-check").addEventListener("click", guard(async () => {
+      await api("/api/brief/check", {});
+      toast("Looking for the local AI…");
+      setTimeout(poll, 800);
+    }));
+    $("#btn-brief-setup").addEventListener("click", openSetup);
+    $("#brief-key-form").addEventListener("submit", guard(async (e) => {
+      e.preventDefault();
+      const input = $("#brief-key");
+      const key = input.value.trim();
+      if (!key) return;
+      input.value = "";  // the key never stays on the page
+      await api("/api/brief/key", { key });
+      toast("API key saved on this computer");
+      poll();
+    }));
+    $("#btn-brief-key-remove").addEventListener("click", guard(async () => {
+      await api("/api/brief/key", { key: "" });
+      toast("API key removed from this computer");
+      poll();
+    }));
+    $("#btn-brief-open").addEventListener("click", guard(async () => { if (briefView && briefView.exists) await api("/api/open", { path: briefView.path }); }));
+    $("#btn-brief-reveal").addEventListener("click", guard(async () => { if (briefView && briefView.exists) await api("/api/reveal", { path: briefView.path }); }));
+    $("#btn-brief-copy").addEventListener("click", () => { if (briefView && briefView.exists) copy(briefView.text, "Brief copied"); });
+  }
+
   // ------------------------------------------------------------- boot
   // Shared with help.js (tour, Help Center, shortcuts).
   window.AVTool = { api, toast, getState: () => state, showTab, saveSetting };
@@ -603,6 +934,10 @@
     $$(".tab").forEach((t) => t.addEventListener("click", () => {
       showTab(t.dataset.tab);
       if (t.dataset.tab === "glossary") loadGlossary();
+      if (t.dataset.tab === "brief") {
+        if (!briefChecked) { briefChecked = true; api("/api/brief/check", {}).then(() => setTimeout(poll, 900)).catch(() => {}); }
+        briefLoaded = null;
+      }
       if (t.dataset.tab === "viewer" && !viewer.id) {
         const v = $("#viewer-select").value;
         if (v) openViewer(v, false);
@@ -612,6 +947,7 @@
     bindQueue();
     bindGlossary();
     bindViewer();
+    bindBrief();
     setKnob(2);
     if (!TOKEN) $("#now-text").textContent = "OPEN THIS PAGE FROM THE AVTOOL APP";
     poll();

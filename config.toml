@@ -14,6 +14,11 @@ formats = ["txt", "timestamped", "srt", "vtt", "docx", "json"]
 boost_quiet = false        # true = lift quiet voices (audience questions far from the mic)
 keep_awake = true          # stop the Mac sleeping during a long batch
 
+# BRIEF (summaries of finished transcripts). The app's BRIEF tab has its own copies.
+your_name = ""             # your name, so the brief knows which speaker is you
+brief_type = "general"     # "client", "mentoring" or "general" (see brief_prompts.toml)
+brief_local_model = ""     # "" = chosen by this computer's memory, e.g. "qwen3:8b"
+
 # Use a different audio track for particular files:
 [audio_tracks]
 # "IMG_0042.MOV" = 2

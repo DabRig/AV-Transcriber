@@ -1,7 +1,7 @@
 """AV Transcriber — free, offline batch transcription for video and audio files."""
 
 APP_NAME = "AV Transcriber"
-__version__ = "2.1.1"  # V2.1.1: live TIME LEFT, galaxy sky, centered title, support links
+__version__ = "2.2.0"  # V2.2: BRIEF tab — summaries of finished transcripts (LOCAL or CLAUDE)
 
 # Links shown in Help › Privacy & updates. The app only ever opens these, in the
 # computer's normal web browser.

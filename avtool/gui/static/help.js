@@ -21,10 +21,10 @@
       text: "Turn the <b>QUALITY</b> knob: BEST for final work, DRAFT for quick checks. Keep language on <b>EN</b> for English. <b>STANDARD</b> captions suit Premiere and CapCut; <b>REELS</b> are short one-liners for vertical video." },
     { target: ".switches", tab: "settings", title: "Handy switches",
       text: "<b>Boost quiet voices</b> helps catch audience questions. <b>Redo finished files</b> re-transcribes videos already done. <b>Keep Mac awake</b> guards long batches." },
-    { target: ".tabs", title: "Glossary, Viewer, Log",
-      text: "<b>GLOSSARY</b>: names to spell right (people, brands, products). <b>VIEWER</b>: read, search and copy finished transcripts. <b>LOG</b>: the play-by-play." },
+    { target: ".tabs", title: "Glossary, Viewer, Brief, Log",
+      text: "<b>GLOSSARY</b>: names to spell right (people, brands, products). <b>VIEWER</b>: read, search and copy finished transcripts. <b>BRIEF</b>: a short summary of a call with next steps, made offline (LOCAL) or with Claude (online). <b>LOG</b>: the play-by-play." },
     { target: ".readouts", title: "Status lights",
-      text: "<b>ENGINE</b> shows the transcriber (MLX · Apple GPU on your Mac). <b>MODEL</b> lights blue once it's downloaded. <b>LOCAL ONLY</b>: nothing leaves this Mac." },
+      text: "<b>ENGINE</b> shows the transcriber (MLX · Apple GPU on your Mac). <b>MODEL</b> lights blue once it's downloaded. <b>LOCAL ONLY</b>: nothing leaves this Mac (it says ONLINE only during a Claude brief)." },
     { target: "#btn-help", title: "Help is always here",
       text: "Open the <b>Help Center</b> for every control explained, Premiere and CapCut guides, tips and FAQs. You can replay this tour from there. Shortcut: <b>?</b>" },
   ];

@@ -34,6 +34,10 @@ DEFAULTS = {
     "boost_quiet": False,
     "keep_awake": True,
     "audio_tracks": {},
+    # BRIEF (summaries). The app's BRIEF tab changes these for itself.
+    "your_name": "",
+    "brief_type": "general",
+    "brief_local_model": "",   # empty = chosen by this computer's memory
 }
 
 
@@ -100,6 +104,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--check", action="store_true", help="check the installation, then stop")
     p.add_argument("--download-model", action="store_true",
                    help="download the model now (needs internet once), then stop")
+    p.add_argument("--brief", choices=["local", "claude"],
+                   help="after transcribing, write a short brief of each file (<name>.brief.md). "
+                        "local = offline (needs the 'Set up local AI' step); claude = online, needs an API key")
+    p.add_argument("--brief-type", metavar="TYPE", help="client, mentoring or general (default: config.toml)")
     p.add_argument("--config", metavar="FILE", help=f"settings file (default: {DEFAULT_CONFIG.name})")
     p.add_argument("--temp-dir", metavar="FOLDER", help=argparse.SUPPRESS)
     p.add_argument("--version", action="version", version=f"AV Transcriber {__version__}")
@@ -182,10 +190,16 @@ def main(argv: Optional[list[str]] = None) -> int:
         temp_root=Path(args.temp_dir) if args.temp_dir else None,
     )
     try:
-        return run(settings)
+        code = run(settings)
     except KeyboardInterrupt:
         print("\nStopped.")
         return 130
+    if args.brief and not args.dry_run:
+        from .brief import brief_after_run
+        brief_code = brief_after_run(Path(path), bool(settings.recursive), settings.out, args.brief,
+                                     args.brief_type or cfg.get("brief_type") or "general", cfg)
+        code = code or brief_code
+    return code
 
 
 def list_tracks(path: Path, recursive: bool) -> int:

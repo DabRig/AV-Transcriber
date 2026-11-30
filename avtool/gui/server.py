@@ -32,18 +32,23 @@ from ..cli import DEFAULT_CONFIG, PROJECT_DIR, load_config
 from ..media import MediaError, find_tool, probe, scan
 from ..text import load_glossary
 from ..timefmt import human_duration
-from ..writers import FORMATS, done_marker, output_path
+from ..brief import ENGINES as BRIEF_ENGINES, brief_path, clean_name
+from ..writers import FORMATS, done_marker, long_path, output_path
+from .briefing import BriefManager
 
 STATIC = Path(__file__).resolve().parent / "static"
 GUI_SETTINGS = PROJECT_DIR / "gui_settings.json"
 MODELS = ["small", "medium", "large-v3-turbo"]
 EDITABLE = ("model", "lang", "captions", "boost_quiet", "recursive", "force",
-            "keep_awake", "out", "formats", "tour_done", "text_scale")
-ALWAYS_EDITABLE = {"tour_done", "text_scale"}
+            "keep_awake", "out", "formats", "tour_done", "text_scale",
+            "brief_engine", "brief_type", "your_name", "brief_followup", "brief_after")
+# Not transcription settings: these can change while a batch runs.
+ALWAYS_EDITABLE = {"tour_done", "text_scale", "brief_engine", "brief_type", "your_name",
+                   "brief_followup", "brief_after"}
 # TIME LEFT appears once the batch has run this long (model loading not counted)
 # and some audio has been transcribed, so the first guess isn't wild.
 ETA_MIN_ELAPSED = 8.0
-ETA_SMOOTHING = 0.3  # share of each new measurement in the running estimate  # not transcription settings: fine mid-batch
+ETA_SMOOTHING = 0.3  # share of each new measurement in the running estimate
 TEXT_SCALES = (1.0, 1.2, 1.35, 1.5)
 
 
@@ -85,6 +90,7 @@ class AppState:
         self.engine = {"checked": False}
         # A function(kind) -> list[str] for native Open dialogs; set by app.py.
         self.dialogs: Optional[Callable[[str], list]] = None
+        self.briefs = BriefManager(self)
         threading.Thread(target=self._check_engine, daemon=True).start()
 
     # ---- settings
@@ -97,6 +103,11 @@ class AppState:
             "formats": [f for f in self.config["formats"] if f in FORMATS],
             "tour_done": False,
             "text_scale": 1.2,
+            "brief_engine": "local",                         # LOCAL by default: free and offline
+            "brief_type": str(self.config.get("brief_type") or "general"),
+            "your_name": clean_name(self.config.get("your_name") or ""),
+            "brief_followup": False,
+            "brief_after": False,
         }
         try:
             saved = json.loads(GUI_SETTINGS.read_text(encoding="utf-8"))
@@ -119,8 +130,14 @@ class AppState:
                     continue
                 if key == "formats":
                     value = [f for f in value if f in FORMATS]
-                if key == "tour_done":
+                if key in ("tour_done", "brief_followup", "brief_after"):
                     value = bool(value)
+                if key == "brief_engine" and value not in BRIEF_ENGINES:
+                    continue
+                if key == "brief_type" and not (isinstance(value, str) and value.isidentifier()):
+                    continue
+                if key == "your_name":
+                    value = clean_name(value)
                 if key == "text_scale":
                     try:
                         value = float(value)
@@ -370,6 +387,9 @@ class AppState:
                         item.stage, item.fraction = "", 1.0 if state == "done" else 0.0
                         if self.batch.get("current") == item.id:
                             self.batch["current"] = None
+                        if state == "done" and self.settings.get("brief_after") and item.note != "no speech detected":
+                            # "Make a brief after transcribing": LOCAL waits for the batch to end.
+                            self.briefs.enqueue(item.id, auto=True)
             elif kind == "progress":
                 item = self._find(data["path"])
                 if item:
@@ -457,6 +477,8 @@ class AppState:
                 out_dir = self.out_dir_for(source)
                 if p == str(out_dir) or any(p == str(output_path(out_dir, source, f)) for f in FORMATS):
                     return True
+                if p == str(brief_path(out_dir, source)):
+                    return True
         out = self.settings.get("out")
         return bool(out) and p == str(Path(out).expanduser())
 
@@ -467,8 +489,11 @@ class AppState:
             for i in self.items.values():
                 d = asdict(i)
                 d["duration_text"] = human_duration(i.duration) if i.duration else ""
+                if i.status == "done":
+                    d["has_brief"] = long_path(brief_path(self.out_dir_for(Path(i.path)), Path(i.path))).exists()
                 items.append(d)
             audio = sum(i.duration or 0 for i in self.items.values() if i.status in ("ready", "stopped", "queued", "running"))
+            brief = self.briefs.snapshot()
             return {
                 "version": __version__,
                 "running": self.running,
@@ -483,6 +508,9 @@ class AppState:
                 "log": [{"n": n, "text": t} for n, t in self.log if n > since],
                 "log_seq": self.log_seq,
                 "links": sorted(k for k, v in LINKS.items() if v),
+                "brief": brief,
+                # Honest header readout: ONLINE only while text goes to Claude or a model downloads.
+                "network": "online" if brief["online"] else "local",
                 "dialogs": self.dialogs is not None or sys.platform == "darwin",
                 "platform": "win" if sys.platform == "win32" else ("mac" if sys.platform == "darwin" else "other"),
             }
@@ -580,6 +608,11 @@ class Handler(BaseHTTPRequestHandler):
                 text = path.read_text(encoding="utf-8") if path.exists() else ""
                 g = load_glossary(path)
                 return self._json({"text": text, "terms": g.terms, "prompt": g.prompt or ""})
+            if url.path == "/api/brief":
+                try:
+                    return self._json(self.app.briefs.read((q.get("id") or [""])[0]))
+                except (KeyError, OSError) as exc:
+                    return self._json({"error": str(exc).strip("'")}, 404)
             if url.path == "/api/transcript":
                 try:
                     return self._json(self.app.transcript((q.get("id") or [""])[0]))
@@ -629,6 +662,29 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/stop":
                 app.request_stop()
                 return self._json({"ok": True})
+            if url.path == "/api/brief/start":
+                engine = str(body.get("engine") or app.settings.get("brief_engine") or "local")
+                if engine == "claude" and body.get("confirm_online") is not True:
+                    # The page must show the "this sends the transcript text to Anthropic" notice first.
+                    return self._json({"error": "Confirm that the transcript text may be sent to Anthropic.",
+                                       "needs_confirm": True}, 409)
+                return self._json(app.briefs.enqueue(str(body.get("id", "")), engine))
+            if url.path == "/api/brief/stop":
+                app.briefs.request_stop()
+                return self._json({"ok": True})
+            if url.path == "/api/brief/key":
+                key = str(body.get("key", ""))
+                if len(key) > 400:
+                    return self._json({"error": "That doesn't look like a Claude API key."}, 400)
+                try:
+                    return self._json(app.briefs.save_key(key))
+                except ValueError as exc:
+                    return self._json({"error": str(exc)}, 400)
+            if url.path == "/api/brief/check":
+                app.briefs.check_local(start=True)
+                return self._json({"ok": True})
+            if url.path == "/api/brief/pull":
+                return self._json(app.briefs.start_pull())
             if url.path == "/api/settings":
                 return self._json(app.update_settings(body))
             if url.path == "/api/glossary":

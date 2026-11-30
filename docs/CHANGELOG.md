@@ -2,6 +2,12 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.2.4 — PayPal in Help
+
+- **Help › Privacy & updates** now shows the PayPal button next to Buy Me a
+  Coffee. It opens paypal.me in your web browser; the app itself still never
+  goes online for transcription.
+
 ## 2.2.3 — A 3D logo turn
 
 - The S logo in the drop zone now turns in 3D, front to back: its top edge

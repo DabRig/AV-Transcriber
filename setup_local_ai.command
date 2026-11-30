@@ -9,6 +9,10 @@
 
 set -eo pipefail
 cd "$(dirname "$0")"
+# Everything shown here is also saved in ~/Library/Logs/AV Transcriber setup_local_ai.log
+mkdir -p "$HOME/Library/Logs"
+exec > >(tee -a "$HOME/Library/Logs/AV Transcriber setup_local_ai.log") 2>&1
+echo "=== $(date '+%Y-%m-%d %H:%M') ==="
 
 bold() { printf "\n\033[1m%s\033[0m\n" "$1"; }
 ok()   { printf "  ✓ %s\n" "$1"; }
@@ -53,6 +57,9 @@ ok "Ollama is running (only on this Mac: 127.0.0.1)"
 
 bold "Step 2/2 · The model"
 .venv/bin/python -m avtool.brief --setup || fail "The model download didn't finish. Run this again: it continues where it stopped."
+
+bold "Check"
+.venv/bin/python -m avtool.brief --status || true
 
 bold "Done! In AV Transcriber, open the BRIEF tab and click CHECK AGAIN."
 read -r -p "Press Enter to close." _ || true

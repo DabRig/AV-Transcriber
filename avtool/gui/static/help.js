@@ -12,7 +12,7 @@
     { target: ".toolbar", title: "Add your videos",
       text: "Click <b>＋ FILES</b> or <b>＋ FOLDER</b>, paste a path, or simply <b>drag videos and folders from Finder</b> onto the window." },
     { target: ".rack", title: "The queue rack",
-      text: "Each file gets a row with its length, progress bar and status light. Row buttons: <b>▤</b> read the transcript, <b>⌕</b> show in Finder, <b>✕</b> remove from the list (nothing is deleted)." },
+      text: "Each file gets a row with its length, progress bar and status light. Row buttons: <b>▤</b> read the transcript, <b>⌕</b> show in Finder, <b>✕</b> remove from the list (nothing is deleted). Drag the thin bar on its right to make either panel wider." },
     { target: ".transport-buttons", title: "Start and stop",
       text: "<b>START</b> works through the queue one file at a time. <b>STOP</b> is always safe: it cleans up, and START picks up where it left off." },
     { target: ".transport", title: "Watch it work",

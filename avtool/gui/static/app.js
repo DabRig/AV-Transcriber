@@ -271,9 +271,69 @@
     }
   }
 
+  // ------------------------------------------------------------- panel divider
+  // The queue rack gets `split` of the width (0.2–0.8) and the side panel gets the rest.
+  // The queue rack keeps at least 28rem (its buttons and row status fit) and the
+  // side panel at least 20rem, so neither can be squeezed until things are cut off.
+  let splitDragging = false;
+  function clampSplit(f) {
+    const width = $(".body").getBoundingClientRect().width || 1;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    let lo = Math.max(0.2, (28 * rem) / width), hi = Math.min(0.8, 1 - (20 * rem) / width);
+    if (lo > hi) lo = hi = Math.min(Math.max(lo / (lo + 1 - hi), 0.2), 0.8);  // too small to choose: share it
+    return Math.min(Math.max(Number(f) || 0.5, lo), hi);
+  }
+  function applySplit(f, announce) {
+    f = clampSplit(f);
+    const body = $(".body");
+    const value = `minmax(0, ${f}fr) auto minmax(0, ${1 - f}fr)`;
+    if (body.style.gridTemplateColumns !== value) {
+      body.style.gridTemplateColumns = value;
+      if (announce) window.dispatchEvent(new Event("resize"));  // starfield and tour re-measure
+    }
+    const sp = $("#splitter");
+    sp.setAttribute("aria-valuenow", String(Math.round(f * 100)));
+    sp.setAttribute("aria-valuetext", `Queue ${Math.round(f * 100)}%, side panel ${Math.round((1 - f) * 100)}%`);
+    return f;
+  }
+  function bindSplitter() {
+    const sp = $("#splitter");
+    sp.setAttribute("aria-valuemin", "20");
+    sp.setAttribute("aria-valuemax", "80");
+    let current = 0.5;
+    const fromX = (x) => { const r = $(".body").getBoundingClientRect(); return (x - r.left) / r.width; };
+    const save = (f) => { if (state) state.settings.split = f; saveSetting({ split: f }); };
+    sp.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      splitDragging = true;
+      sp.setPointerCapture(e.pointerId);
+      document.body.classList.add("resizing");
+    });
+    sp.addEventListener("pointermove", (e) => { if (splitDragging) current = applySplit(fromX(e.clientX), false); });
+    const end = () => {
+      if (!splitDragging) return;
+      splitDragging = false;
+      document.body.classList.remove("resizing");
+      window.dispatchEvent(new Event("resize"));
+      save(current);
+    };
+    sp.addEventListener("pointerup", end);
+    sp.addEventListener("pointercancel", end);
+    sp.addEventListener("dblclick", () => { save(applySplit(0.5, true)); toast("Panels split 50 / 50"); });
+    sp.addEventListener("keydown", (e) => {
+      const now = (state && state.settings.split) || 0.5;
+      const step = { ArrowLeft: -0.02, ArrowRight: 0.02 }[e.key];
+      if (step) { e.preventDefault(); save(applySplit(now + step, true)); }
+      else if (e.key === "Home" || e.key === "Enter") { e.preventDefault(); save(applySplit(0.5, true)); }
+    });
+    // A smaller window or bigger text can make the saved split too tight: re-check it.
+    window.addEventListener("resize", () => { if (!splitDragging && state) applySplit(state.settings.split, false); });
+  }
+
   function renderSettings(s, prev) {
     const st = s.settings;
     applyTextScale(st.text_scale);
+    if (!splitDragging) applySplit(st.split, !prev);
     $(".side").classList.toggle("locked", s.running);
     $("#lock-note").hidden = !s.running;
     $$(".seg[data-setting]").forEach((seg) => setSeg(seg, String(st[seg.dataset.setting])));
@@ -668,8 +728,8 @@
     }
     if (!l.checked) return ["on pulse", "Checking the local AI…", false];
     if (l.error) return ["bad", "Couldn't check the local AI: " + l.error, true];
-    if (!l.installed) return ["bad", "Not set up yet. Click SET UP LOCAL AI to see how (free, one time).", true];
-    if (!l.running) return ["warn", "The local AI (Ollama) is installed but not running. Click CHECK AGAIN to start it.", false];
+    if (!l.installed) return ["bad", `Not set up yet: Ollama wasn't found on this computer (${l.memory}). Click SET UP LOCAL AI to see how (free, one time).`, true];
+    if (!l.running) return ["warn", "Ollama is installed but didn't start. Click CHECK AGAIN. If that doesn't help, open Ollama yourself, then CHECK AGAIN.", false];
     if (!l.model_ready) return ["warn", `Ready to download ${l.model} (about ${l.model_size_gb} GB, one time) · ${l.memory}`, true];
     return ["on", `Ready · ${l.model_label} · reads about ${Number(l.context).toLocaleString()} tokens at once · ${l.memory}`, false];
   }
@@ -834,6 +894,8 @@
       body.appendChild(ol);
       if (l.model) p(`For this computer (${l.memory}) it picks ${l.model}: about ${l.model_size_gb} GB, downloaded once. Your normal transcription setup never downloads it.`);
       p("Then come back here and click CHECK AGAIN.");
+      p(win ? "Already ran it? The setup writes a log: %LOCALAPPDATA%\\AV Transcriber\\setup_local_ai.log. Its last lines say what went wrong."
+            : "Already ran it? The setup writes a log: ~/Library/Logs/AV Transcriber setup_local_ai.log. Its last lines say what went wrong.");
     }
     $("#brief-setup-pull").hidden = !canPull;
     const dlg = $("#brief-setup");
@@ -948,6 +1010,7 @@
     bindGlossary();
     bindViewer();
     bindBrief();
+    bindSplitter();
     setKnob(2);
     if (!TOKEN) $("#now-text").textContent = "OPEN THIS PAGE FROM THE AVTOOL APP";
     poll();

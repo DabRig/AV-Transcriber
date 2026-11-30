@@ -58,6 +58,8 @@
 ### 🗂️ The queue rack
 Drag in files or whole folders. Every row shows its length, a live progress bar
 and a status light: **DONE**, **NO AUDIO** or **FAILED**, with the reason on hover.
+Drag the bar between the queue and the side panel to give either one more room
+(double-click it for 50 / 50).
 
 <img src="docs/media/queue.gif" alt="Adding a folder of files to the queue" width="100%">
 

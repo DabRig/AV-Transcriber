@@ -117,16 +117,73 @@ def _system_ram_gb() -> float:
         return 0.0
 
 
-def _nvidia_vram_gb() -> float:
+def _windows_path_dirs() -> list[str]:
+    """The PATH as saved in the registry right now. An app that was already open
+    when something was installed still has the old PATH in its own environment."""
+    dirs: list[str] = []
+    try:
+        import winreg
+        keys = [(winreg.HKEY_CURRENT_USER, r"Environment"),
+                (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")]
+        for root, sub in keys:
+            try:
+                with winreg.OpenKey(root, sub) as key:
+                    value = winreg.QueryValueEx(key, "Path")[0]
+                dirs += [os.path.expandvars(d) for d in str(value).split(";") if d.strip()]
+            except OSError:
+                continue
+    except ImportError:
+        pass
+    return dirs
+
+
+def _nvidia_smi() -> Optional[str]:
     exe = shutil.which("nvidia-smi")
-    if not exe and sys.platform == "win32":
-        candidate = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "nvidia-smi.exe"
-        exe = str(candidate) if candidate.exists() else None
-    if not exe:
-        return 0.0
-    out = _run([exe, "--query-gpu=memory.total", "--format=csv,noheader,nounits"])
-    sizes = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", out)]
-    return max(sizes) / 1024 if sizes else 0.0  # MiB -> GiB; the biggest card
+    if exe or sys.platform != "win32":
+        return exe
+    candidates = [Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "nvidia-smi.exe",
+                  Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "NVIDIA Corporation" / "NVSMI" / "nvidia-smi.exe"]
+    candidates += [Path(d) / "nvidia-smi.exe" for d in _windows_path_dirs()]
+    return next((str(c) for c in candidates if c.is_file()), None)
+
+
+def _nvidia_vram_registry_gb() -> float:
+    """Windows: graphics memory from the display driver's registry entry. Used when
+    nvidia-smi can't be found or doesn't answer."""
+    best = 0.0
+    try:
+        import winreg
+        base = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, base) as cls:
+            for i in range(64):
+                try:
+                    name = winreg.EnumKey(cls, i)
+                except OSError:
+                    break
+                try:
+                    with winreg.OpenKey(cls, name) as key:
+                        desc = str(winreg.QueryValueEx(key, "DriverDesc")[0])
+                        if "nvidia" not in desc.lower():
+                            continue
+                        size = winreg.QueryValueEx(key, "HardwareInformation.qwMemorySize")[0]
+                        if isinstance(size, bytes):
+                            size = int.from_bytes(size, "little")
+                        best = max(best, int(size) / 1024**3)
+                except (OSError, ValueError, TypeError):
+                    continue
+    except (ImportError, OSError):
+        pass
+    return best
+
+
+def _nvidia_vram_gb() -> float:
+    exe = _nvidia_smi()
+    if exe:
+        out = _run([exe, "--query-gpu=memory.total", "--format=csv,noheader,nounits"])
+        sizes = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", out)]
+        if sizes:
+            return max(sizes) / 1024  # MiB -> GiB; the biggest card
+    return _nvidia_vram_registry_gb() if sys.platform == "win32" else 0.0
 
 
 def detect_memory() -> dict:
@@ -169,8 +226,10 @@ def find_ollama() -> Optional[str]:
     candidates = ["/opt/homebrew/bin/ollama", "/usr/local/bin/ollama",
                   "/Applications/Ollama.app/Contents/Resources/ollama"]
     if sys.platform == "win32":
-        local = os.environ.get("LOCALAPPDATA", "")
-        candidates = [str(Path(local) / "Programs" / "Ollama" / "ollama.exe")]
+        # winget installs Ollama for this user; an admin install goes to Program Files.
+        candidates = [str(Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"),
+                      str(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Ollama" / "ollama.exe")]
+        candidates += [str(Path(d) / "ollama.exe") for d in _windows_path_dirs()]
     return next((c for c in candidates if Path(c).is_file()), None)
 
 

@@ -2,6 +2,27 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.2.1 — Adjustable panels, sturdier local-AI setup
+
+- **Panel divider:** the queue rack and the side panel now share the window
+  50 / 50, with a bar between them. Drag it to give either panel more room;
+  double-click for 50 / 50 again; arrow keys work too. The width is remembered.
+  Each panel keeps a minimum width, so nothing is cut off.
+- **Fixed:** a long folder path made the queue rack's content wider than the
+  panel, which pushed the row status and buttons (and "0M AUDIO") out of view.
+- **Local AI on Windows:** the app now also finds Ollama in Program Files and in
+  the PATH saved in the registry (an app that was already open doesn't see a
+  PATH change). The graphics memory is also read from the driver's registry
+  entry when `nvidia-smi` can't be found, so an NVIDIA PC no longer falls back
+  to the smallest model.
+- **Local AI setup:** `setup_local_ai` now refreshes the PATH after installing
+  Ollama, looks in both install folders, keeps going if the download is
+  skipped, ends with a check (where Ollama is, whether it runs, which models are
+  downloaded) and saves everything to a log
+  (`%LOCALAPPDATA%\AV Transcriber\setup_local_ai.log` or
+  `~/Library/Logs/AV Transcriber setup_local_ai.log`). The BRIEF tab says what
+  it found and where the log is.
+
 ## 2.2.0 — BRIEF: summaries of finished transcripts
 
 - **New BRIEF tab.** Turns a finished transcript into a short brief, saved as

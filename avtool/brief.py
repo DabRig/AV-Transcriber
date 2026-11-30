@@ -32,6 +32,7 @@ from typing import Callable, Optional
 from .brief_engines import (BriefError, ClaudeEngine, ContextOverflow, OllamaEngine, choose_local_model,
                             detect_memory, has_model, installed_models, ollama_version, pull_model,
                             start_ollama)
+from .brief_pace import Pace
 from .timefmt import human_duration
 from .writers import _write_text, long_path
 
@@ -46,6 +47,8 @@ CHARS_PER_TOKEN = 3.0
 NOTES_TOKENS = 1200      # longest notes for one part
 BRIEF_TOKENS = 2500      # longest brief (LOCAL); Claude gets more room
 SAFETY_TOKENS = 512
+NOTES_EXPECT = 500       # typical notes for one part (for TIME LEFT)
+BRIEF_EXPECT = 900       # typical brief
 OVERLAP_SHARE = 0.08     # each part repeats ~8% of the previous one
 NEW_LINE_GAP = 1.5       # a pause this long starts a new transcript line (often a new speaker)
 MAX_LINE_SECONDS = 45.0
@@ -233,17 +236,23 @@ def _header(t: Transcript, values: dict) -> str:
 
 
 def make_brief(transcript: Transcript, engine, opts: BriefOptions, on_progress: Optional[Progress] = None,
-               stop: Optional[threading.Event] = None, templates: Optional[dict] = None) -> str:
-    """Return the brief as Markdown. Reads every line of the transcript."""
+               stop: Optional[threading.Event] = None, templates: Optional[dict] = None,
+               pace: Optional[Pace] = None) -> str:
+    """Return the brief as Markdown. Reads every line of the transcript.
+
+    `on_progress` first receives {"pace": Pace}: ask it `.now()` for the overall
+    progress and TIME LEFT at any moment."""
     templates = templates or load_templates()
     stop = stop or threading.Event()
     report = on_progress or (lambda info: None)
     if not transcript.lines:
         raise BriefError("This transcript has no speech, so there is nothing to brief.")
+    pace = pace or Pace(engine)
+    report({"pace": pace})
     shrink = 1.0
     for _attempt in range(4):
         try:
-            return _make(transcript, engine, opts, templates, report, stop, shrink)
+            return _make(transcript, engine, opts, templates, report, stop, shrink, pace)
         except ContextOverflow:
             shrink *= 0.65  # our token estimate was too low for this text: use smaller parts
             report({"label": "A part was too long for the model — retrying with smaller parts", "fraction": 0.0})
@@ -252,7 +261,7 @@ def make_brief(transcript: Transcript, engine, opts: BriefOptions, on_progress: 
 
 
 def _make(t: Transcript, engine, opts: BriefOptions, templates: dict, report: Progress,
-          stop: threading.Event, shrink: float) -> str:
+          stop: threading.Event, shrink: float, pace: Pace) -> str:
     shared = templates["shared"]
     values = _values(t, opts, templates)
     rules = fill(shared["rules"], values) + "\n\n" + fill(values["focus"], values)
@@ -269,11 +278,12 @@ def _make(t: Transcript, engine, opts: BriefOptions, templates: dict, report: Pr
     one_pass_budget = budget_for(brief_system, brief_out)
     meta_parts = 1
 
+    brief_expect = BRIEF_EXPECT * (2 if engine.online else 1)
     if estimate_tokens(whole) <= one_pass_budget:
-        steps = 1
-        report({"step": 1, "steps": 1, "label": "Reading the whole transcript", "fraction": 0.0})
-        text = _ask(engine, brief_system, header + "\nTranscript:\n" + whole, brief_out,
-                    report, stop, 1, 1, "Writing the brief", preview=True)
+        user = header + "\nTranscript:\n" + whole
+        pace.set_plan([(estimate_tokens(brief_system + user), brief_expect)])
+        text = _ask(engine, brief_system, user, brief_out, report, stop, pace, 0,
+                    "Reading the whole transcript", "Writing the brief", preview=True)
     else:
         chunk_system = rules + "\n\n" + fill(shared["chunk"], {**values, "part": "N", "parts": "N", "range": "…"})
         part_budget = budget_for(chunk_system, NOTES_TOKENS)
@@ -284,13 +294,16 @@ def _make(t: Transcript, engine, opts: BriefOptions, templates: dict, report: Pr
         counts = [estimate_tokens(f"[{stamp(s)}] {x}") + 1 for s, x in lines]
         ranges = chunk_ranges(counts, part_budget, int(part_budget * OVERLAP_SHARE))
         meta_parts = len(ranges)
-        steps = len(ranges) + 1
+        fixed = estimate_tokens(chunk_system) + estimate_tokens(header)
+        pace.set_plan([(fixed + sum(counts[a:b]), NOTES_EXPECT) for a, b in ranges]
+                      + [(estimate_tokens(brief_system) + NOTES_EXPECT * len(ranges), brief_expect)])
         notes: list[str] = []
         for i, (a, b) in enumerate(ranges, 1):
             span = f"{stamp(lines[a][0])}–{stamp(lines[b - 1][0])}"
             system = rules + "\n\n" + fill(shared["chunk"], {**values, "part": i, "parts": len(ranges), "range": span})
             note = _ask(engine, system, header + f"\nTranscript part {i} of {len(ranges)}:\n" + work.render(a, b),
-                        NOTES_TOKENS, report, stop, i, steps, f"Reading part {i} of {len(ranges)} ({span})")
+                        NOTES_TOKENS, report, stop, pace, i - 1, f"Reading part {i} of {len(ranges)} ({span})",
+                        f"Making notes on part {i} of {len(ranges)}")
             notes.append(f"### Part {i} of {len(ranges)} ({span})\n{note}")
 
         # Combine. If all notes don't fit at once, merge them in groups first.
@@ -311,40 +324,48 @@ def _make(t: Transcript, engine, opts: BriefOptions, templates: dict, report: Pr
             groups.append(current)
             if len(groups) == len(notes):  # each note alone is too big to merge: stop trying
                 break
-            steps += len(groups)
+            first = len(pace.plan) - 1
+            pace.add_steps([(estimate_tokens(merge_system) + NOTES_EXPECT * len(g), NOTES_EXPECT) for g in groups])
             merged = []
             for g, group in enumerate(groups, 1):
+                label = f"combining notes (round {round_no}, group {g} of {len(groups)})"
                 merged.append(_ask(engine, merge_system, header + "\nNotes:\n" + "\n\n".join(group), NOTES_TOKENS,
-                                   report, stop, steps - len(groups) + g - 1, steps,
-                                   f"Combining notes (round {round_no}, group {g} of {len(groups)})"))
+                                   report, stop, pace, first + g - 1, "Reading notes, " + label, "Writing, " + label))
             notes = [f"### Notes group {k}\n{m}" for k, m in enumerate(merged, 1)]
         system = brief_system + "\n\n" + fill(shared["combine"], {**values, "parts": meta_parts})
         text = _ask(engine, system, header + "\nNotes:\n" + "\n\n".join(notes), brief_out,
-                    report, stop, steps, steps, "Writing the brief", preview=True)
+                    report, stop, pace, len(pace.plan) - 1, "Reading all the notes", "Writing the brief",
+                    preview=True)
 
     return _finish(text, t, values, engine, meta_parts)
 
 
 def _ask(engine, system: str, user: str, max_tokens: int, report: Progress, stop: threading.Event,
-         step: int, steps: int, label: str, preview: bool = False) -> str:
+         pace: Pace, index: int, reading_label: str, writing_label: str, preview: bool = False) -> str:
+    """One request to the engine. Step `index` (0-based) of the pace plan."""
     if stop.is_set():
         raise BriefError("Stopped.")
     produced = {"chars": 0, "text": ""}
     expected = max_tokens * CHARS_PER_TOKEN * 0.5  # a typical answer is about half the limit
+    pace.start_step(index, estimate_tokens(system + user))
+    info = lambda label, fraction: {"step": index + 1, "steps": len(pace.plan), "label": label,  # noqa: E731
+                                    "fraction": fraction}
 
     def on_text(piece: str) -> None:
+        pace.on_text(piece)
         if piece == "\x00reset":
             produced.update(chars=0, text="")
             return
         produced["chars"] += len(piece)
         if preview:
             produced["text"] += piece
-        report({"step": step, "steps": steps, "label": label,
-                "fraction": min(produced["chars"] / expected, 0.95),
+        report({**info(writing_label, min(produced["chars"] / expected, 0.95)),
                 **({"preview": produced["text"]} if preview else {})})
 
-    report({"step": step, "steps": steps, "label": label, "fraction": 0.0})
-    return engine.complete(system, user, max_tokens, on_text, stop)
+    report(info(reading_label, 0.0))
+    text = engine.complete(system, user, max_tokens, on_text, stop)
+    pace.end_step()
+    return text
 
 
 def _finish(text: str, t: Transcript, values: dict, engine, parts: int) -> str:

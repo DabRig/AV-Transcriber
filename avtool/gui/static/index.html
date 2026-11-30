@@ -256,6 +256,11 @@
           <button class="btn ghost" id="btn-brief-stop" hidden>STOP</button>
         </div>
         <div class="brief-progress" id="brief-progress" hidden>
+          <div class="brief-clock">
+            <div class="brief-cell"><span class="hud lbl">PROGRESS</span><span class="seg7" id="brief-pct">000%</span></div>
+            <div class="brief-cell"><span class="hud lbl">ELAPSED</span><span class="seg7" id="brief-elapsed">00:00:00</span></div>
+            <div class="brief-cell"><span class="hud lbl">TIME LEFT</span><span class="seg7" id="brief-eta">--:--:--</span></div>
+          </div>
           <div class="brief-bar"><i id="brief-bar"></i></div>
           <span class="hud dim" id="brief-progress-text"></span>
         </div>
@@ -441,8 +446,9 @@
         <ol class="steps">
           <li><b>Transcribe the file first.</b> It then shows in the BRIEF tab's list.</li>
           <li><b>Choose the engine:</b> <b>LOCAL</b> (free, offline) or <b>CLAUDE</b> (best quality, online).</li>
-          <li><b>Click the file, then MAKE BRIEF.</b> The bar shows the progress. The brief appears below it. Use <kbd>OPEN</kbd>, <kbd>COPY</kbd> or <kbd>SHOW IN FINDER</kbd>.</li>
+          <li><b>Click the file, then MAKE BRIEF.</b> PROGRESS, ELAPSED and TIME LEFT show how far it is. The brief appears below it. Use <kbd>OPEN</kbd>, <kbd>COPY</kbd> or <kbd>SHOW IN FINDER</kbd>.</li>
         </ol>
+        <p class="note">First the AI <b>reads</b> the transcript: nothing appears yet and the bar shimmers. On a modest graphics card this can take a minute or more. Then it <b>writes</b>, and the words appear. TIME LEFT learns this computer's speed: the very first brief shows <code>--:--:--</code> until words appear, and later briefs estimate from the start.</p>
         <h3>LOCAL or CLAUDE?</h3>
         <table class="legend files">
           <tr><td><b>LOCAL · OFFLINE</b></td><td>Free. Runs on this Mac with a local AI model. Nothing leaves this Mac. Needs a one-time setup and download (about 2.5–19 GB, picked for your memory). Slower, and a little less exact.</td></tr>

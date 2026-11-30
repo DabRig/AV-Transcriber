@@ -510,3 +510,60 @@ def test_finds_ollama_and_vram_on_windows_without_path(monkeypatch, tmp_path):
     monkeypatch.setattr(brief_engines, "_nvidia_vram_registry_gb", lambda: 12.0)
     assert brief_engines._nvidia_vram_gb() == 12.0                  # no nvidia-smi: the registry answers
     assert brief_engines.choose_local_model({"kind": "nvidia", "gb": 12.0}).name == "qwen3:8b"
+
+
+def test_pace_moves_while_reading_and_learns_the_speed(data_home):
+    """V2.2.4: the BRIEF bar sat still while a local model read the transcript
+    (no words yet). Progress and TIME LEFT now come from the clock and the
+    computer's measured speed, remembered for the next brief."""
+    from avtool.brief_pace import Pace, load_speeds
+    clock = [100.0]
+
+    class Engine:
+        online = False
+        speed_key = "local:qwen3:4b"
+        last_stats = None
+
+    engine = Engine()
+    pace = Pace(engine, clock=lambda: clock[0])
+    pace.set_plan([(3000, 500), (3000, 500), (1500, 900)])
+    pace.start_step(0, 3000)
+    first = pace.now()
+    assert first["estimating"] and first["eta"] is None            # first brief: no guess yet
+    clock[0] += 10
+    reading = pace.now()
+    assert reading["overall"] > first["overall"] and reading["phase"] == "reading"  # moves with no words
+
+    pace.on_text("x" * 300)                                         # words start
+    clock[0] += 5
+    pace.on_text("y" * 300)
+    writing = pace.now()
+    assert writing["phase"] == "writing" and writing["eta"] > 0
+    engine.last_stats = {"read_tokens": 3000, "read_seconds": 10, "write_tokens": 500, "write_seconds": 20}
+    pace.end_step()
+    saved = load_speeds("local:qwen3:4b")
+    assert saved and saved["write"] == 25.0                        # 500 tokens in 20 s
+
+    later = Pace(engine, clock=lambda: clock[0])                    # the next brief knows the speed
+    later.set_plan([(3000, 500)])
+    later.start_step(0, 3000)
+    assert not later.now()["estimating"] and later.now()["eta"] > 0
+
+
+def test_brief_job_reports_progress_and_time_left(app, monkeypatch):
+    item = transcribe(app)
+    gate = threading.Event()
+    original = FakeEngine.complete
+
+    def slow(self, *a, **kw):
+        gate.wait(10)
+        return original(self, *a, **kw)
+
+    monkeypatch.setattr(FakeEngine, "complete", slow)
+    call(app, "/api/brief/start", {"id": item["id"], "engine": "local"})
+    job = wait_until(app, lambda s: s["brief"]["job"] and s["brief"]["job"]["state"] == "running"
+                     and "overall" in s["brief"]["job"])["brief"]["job"]
+    assert {"overall", "eta", "elapsed", "phase", "estimating"} <= set(job)
+    assert job["label"].startswith("Reading")
+    gate.set()
+    wait_until(app, lambda s: s["brief"]["job"] is None)

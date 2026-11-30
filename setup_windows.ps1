@@ -179,6 +179,21 @@ Ok "Shortcuts added: Desktop, Start menu and this folder"
 if ($LASTEXITCODE -eq 0) { Ok "Test clips made in samples\clips" }
 & $venvPy transcribe.py --check
 
+# --- Optional: LOCAL briefs -----------------------------------------------------
+# Never downloaded without a "Y": the model is a separate download of 2.5-19 GB.
+$plan = (& $venvPy -m avtool.brief --ready 2>$null | Select-Object -Last 1)
+if ($LASTEXITCODE -ne 0) {
+    Step "Optional - LOCAL briefs (free, offline summaries in the BRIEF tab)"
+    Write-Host "  This installs Ollama and downloads the AI model picked for this PC:"
+    Write-Host "  $plan"
+    Write-Host "  You can also do it later: double-click setup_local_ai.bat."
+    $answer = Read-Host "  Set up LOCAL briefs now? Type Y and press Enter, or just press Enter to skip"
+    if ($answer -match "^[Yy]") {
+        & (Join-Path $PSScriptRoot "setup_local_ai.ps1")
+        exit 0
+    }
+}
+
 Step "Setup complete!"
 Write-Host "  Open AV Transcriber from the Start menu or the Desktop shortcut."
 Write-Host "  Tip: right-click its taskbar icon > Pin to taskbar."

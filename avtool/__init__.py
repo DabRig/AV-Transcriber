@@ -1,7 +1,7 @@
 """AV Transcriber — free, offline batch transcription for video and audio files."""
 
 APP_NAME = "AV Transcriber"
-__version__ = "2.2.1"  # V2.2.1: adjustable panel divider, sturdier local-AI setup on Windows
+__version__ = "2.2.2"  # V2.2.2: setup and update offer to set up LOCAL briefs
 
 # Links shown in Help › Privacy & updates. The app only ever opens these, in the
 # computer's normal web browser.

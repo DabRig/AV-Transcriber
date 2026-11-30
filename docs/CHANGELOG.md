@@ -2,6 +2,20 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.2.2 — Setup offers local AI
+
+- The normal setup (and so every update) now ends by **offering** to set up
+  LOCAL briefs, with the model and size picked for the computer, e.g.
+  "qwen3:4b (about 2.5 GB, one time) for NVIDIA · 6 GB graphics memory".
+  Type **Y** to install Ollama and download the model right away; press Enter
+  to skip. Nothing large is downloaded without a Y, and the question no longer
+  appears once LOCAL briefs are ready. `setup_local_ai` still works on its own.
+- **Faster buttons:** BRIEF TYPE, ENGINE and other choices now light up the
+  moment you click (they used to wait up to 1.5 s for the next status update).
+- **Drop zone:** the file-type list keeps clear of the dashed edge at any panel
+  width, and the S logo turns slowly inside its orbits (it stays still when
+  the computer's "Reduce motion" setting is on).
+
 ## 2.2.1 — Adjustable panels, sturdier local-AI setup
 
 - **Panel divider:** the queue rack and the side panel now share the window

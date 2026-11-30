@@ -517,9 +517,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--setup", action="store_true", help="set up LOCAL: download the local model once")
     p.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--status", action="store_true", help="show what is ready")
+    p.add_argument("--ready", action="store_true", help=argparse.SUPPRESS)  # setup scripts: is LOCAL ready?
     args = p.parse_args(argv)
     if args.setup:
         return setup_local(args.yes)
+    if args.ready:  # exit code 0 = LOCAL briefs are ready; prints the plan for this computer
+        s = local_status(start=True)
+        print(f"{s['model']} (about {s['model_size_gb']:g} GB, one time) for {s['memory']}")
+        return 0 if s["model_ready"] else 1
     from .cli import DEFAULT_CONFIG, load_config
     cfg = load_config(DEFAULT_CONFIG)
     if args.status:

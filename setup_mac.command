@@ -85,6 +85,21 @@ chmod +x Transcribe.command setup_mac.command update.command setup_local_ai.comm
 trap - ERR
 .venv/bin/python transcribe.py --check || true
 
+# --- Optional: LOCAL briefs ---------------------------------------------------
+# Never downloaded without a "Y": the model is a separate download of 2.5-19 GB.
+if PLAN="$(.venv/bin/python -m avtool.brief --ready 2>/dev/null | tail -1)"; then
+  :  # already set up
+else
+  bold "Optional · LOCAL briefs (free, offline summaries in the BRIEF tab)"
+  echo "  This installs Ollama and downloads the AI model picked for this Mac:"
+  echo "  $PLAN"
+  echo "  You can also do it later: bash setup_local_ai.command"
+  read -r -p "  Set up LOCAL briefs now? Type Y and press Enter, or just press Enter to skip: " ANSWER || true
+  if [[ "$ANSWER" =~ ^[Yy] ]]; then
+    exec bash setup_local_ai.command
+  fi
+fi
+
 bold "Setup complete!"
 echo "  Next: double-click \"AV Transcriber.app\" in this folder (or see README.md)."
 open -R "AV Transcriber.app" 2>/dev/null || true

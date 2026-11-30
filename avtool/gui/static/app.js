@@ -84,6 +84,7 @@
 
   // ------------------------------------------------------------- render
   function render(s) {
+    if (Object.keys(pendingSettings).length) s.settings = { ...s.settings, ...pendingSettings };
     const prev = state;
     state = s;
     $("#ver").textContent = (s.version || "1.0").split(".").slice(0, 2).join(".");
@@ -393,9 +394,21 @@
 
   // ------------------------------------------------------------- settings events
   let outCustomPending = false;
+  // A choice shows at once; the engine confirms it a moment later. Until it has,
+  // a status update that left before the click can't switch it back.
+  let pendingSettings = {};
   const saveSetting = guard(async (changes) => {
-    state.settings = await api("/api/settings", changes);
+    pendingSettings = { ...pendingSettings, ...changes };
+    state.settings = { ...state.settings, ...changes };
     renderSettings(state, state);
+    renderBrief(state, state);
+    try {
+      state.settings = await api("/api/settings", changes);
+    } finally {
+      for (const k of Object.keys(changes)) if (pendingSettings[k] === changes[k]) delete pendingSettings[k];
+    }
+    renderSettings(state, state);
+    renderBrief(state, state);
   });
 
   function bindSettings() {

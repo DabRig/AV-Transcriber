@@ -10,6 +10,11 @@ All notable changes to AV Transcriber. Newest first.
   Type **Y** to install Ollama and download the model right away; press Enter
   to skip. Nothing large is downloaded without a Y, and the question no longer
   appears once LOCAL briefs are ready. `setup_local_ai` still works on its own.
+- **Faster buttons:** BRIEF TYPE, ENGINE and other choices now light up the
+  moment you click (they used to wait up to 1.5 s for the next status update).
+- **Drop zone:** the file-type list keeps clear of the dashed edge at any panel
+  width, and the S logo turns slowly inside its orbits (it stays still when
+  the computer's "Reduce motion" setting is on).
 
 ## 2.2.1 — Adjustable panels, sturdier local-AI setup
 

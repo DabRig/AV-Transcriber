@@ -346,7 +346,7 @@ button { cursor: pointer; }
 .planet .r2 i { width: 0.25rem; height: 0.25rem; margin: -2px; background: #e4d8ff; box-shadow: 0 0 0.5rem #b48cff; }
 @keyframes float { 50% { transform: translateY(-0.3125rem); } }
 .drop-title { font: 900 1.125rem var(--display); letter-spacing: .14em; color: var(--ice); }
-.drop-sub { font: 0.6875rem var(--mono); letter-spacing: .08em; color: var(--cyan); }
+.drop-sub { font: 0.6875rem var(--mono); letter-spacing: .08em; color: var(--cyan); line-height: 1.7; max-width: 28rem; }
 .drop-sub.dim { color: var(--faint); }
 .drop-overlay {
   position: absolute; inset: 0.5rem; border-radius: 0.625rem;
@@ -864,3 +864,10 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* The panels' single grid column may never grow wider than the panel itself
    (a long folder path used to push the row status and buttons out of view). */
 .rack, .side { grid-template-columns: minmax(0, 1fr); }
+
+/* Drop zone (V2.2.2): text keeps clear of the dashed edge at any panel width,
+   and the S logo turns slowly inside its orbits (still when Reduce motion is on). */
+.drop-inner { padding: 1.5rem clamp(1.25rem, 8%, 3rem); text-align: center; }
+.drop-title, .drop-sub { text-wrap: balance; }
+.planet .mark { animation: logo-spin 40s linear infinite; }
+@keyframes logo-spin { to { transform: rotate(360deg); } }

@@ -318,7 +318,7 @@
           <dt>NOW</dt><dd>The file being worked on and its position in the batch (e.g. FILE 2/5).</dd>
           <dt>Meter</dt><dd>48 segments for the whole batch. The violet tip is the live edge.</dd>
           <dt>EXTRACT › TRANSCRIBE › WRITE</dt><dd>The three stages of the current file. Extracting pulls the sound out of the video, transcribing turns speech into text (the long part), writing saves the files.</dd>
-          <dt>PROGRESS · TIME LEFT</dt><dd>Overall percentage and an estimate that appears after the first file finishes (it learns your Mac's real speed).</dd>
+          <dt>PROGRESS · TIME LEFT</dt><dd>How much of the batch's audio is done, and an estimate of the time left. The estimate appears a few seconds into transcribing (the dashes pulse until then) and gets steadier as it learns your computer's real speed.</dd>
           <dt>Counters</dt><dd><i class="led on"></i> done · <i class="led warn"></i> skipped · <i class="led bad"></i> failed.</dd>
         </dl>
       </section>
@@ -493,6 +493,21 @@
           <li>Update any time with <code data-os="mac">bash update.command</code><b data-os="win">update_windows.bat</b>; it keeps your glossary, settings and transcripts.</li>
           <li>AV Transcriber is built on free, open-source parts: OpenAI Whisper, mlx-whisper, faster-whisper, FFmpeg, pywebview and the Inter typeface.</li>
         </ul>
+        <div class="support">
+          <h3 class="hud">AV TRANSCRIBER ON GITHUB</h3>
+          <p>See what's new, read the full guide, or download the latest version.</p>
+          <div class="support-row">
+            <button class="link-btn" data-link="github"><span class="ico" aria-hidden="true">&lt;/&gt;</span>Open on GitHub <span class="ext" aria-hidden="true">↗</span></button>
+            <button class="link-btn" data-link="changelog"><span class="ico" aria-hidden="true">✦</span>What's new <span class="ext" aria-hidden="true">↗</span></button>
+          </div>
+          <h3 class="hud">SUPPORT THE APP</h3>
+          <p>AV Transcriber is free. If it saves you time, you can buy me a coffee or chip in with PayPal. Thank you! 💙</p>
+          <div class="support-row donate">
+            <button class="donate-btn" data-link="coffee" title="Buy me a coffee (opens in your browser)"><img src="img/buy-me-a-coffee.svg" alt="Buy me a coffee"></button>
+            <button class="donate-btn" data-link="paypal" title="Donate with PayPal (opens in your browser)"><img src="img/paypal-button.svg" alt="Donate with PayPal"></button>
+          </div>
+          <p class="fine">These open in your web browser. Transcription itself never goes online.</p>
+        </div>
       </section>
     </div>
   </div>

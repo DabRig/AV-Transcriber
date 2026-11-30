@@ -2,6 +2,22 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.1.1 — Time left, a deeper sky, support links
+
+- **Fixed: TIME LEFT stayed on "CALC…"** until the first file finished, which
+  could take an hour with a long recording. It now appears a few seconds into
+  transcribing, counts down smoothly and gets steadier as it learns the speed.
+  PROGRESS is now weighted by audio length, so a 56-minute file counts more than
+  a 15-minute one. The readout can no longer be cut off when the window is resized.
+- **Sky:** a faint spiral galaxy turning very slowly, shooting stars and the odd
+  bright fireball, a slow comet now and then, and Voyager 1 drifting across the
+  top, barely visible. All of it stays still when "Reduce motion" is on.
+- **Header:** the AV TRANSCRIBER title and subtitle are centered between the
+  logo and the readouts, and the title is 10% larger.
+- **Help › Privacy & updates:** buttons to open AV Transcriber on GitHub and
+  see what's new, plus Buy Me a Coffee and PayPal buttons. They open in the web
+  browser, and the app can open only these fixed addresses.
+
 ## 2.1.0 — Voice Memos and public release
 
 - **New format: `.caf`** (Apple Core Audio Format), as saved by Voice Memos and

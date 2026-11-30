@@ -223,8 +223,16 @@
       }
     }
     $("#now-text").textContent = now;
+    // Help › Privacy & updates: only show link buttons the app has an address for.
+    for (const b of document.querySelectorAll("[data-link]")) b.hidden = !(s.links || []).includes(b.dataset.link);
     $("#lcd-pct").textContent = String(Math.round(fraction * 100)).padStart(3, "0") + "%";
-    $("#lcd-eta").textContent = s.running ? (s.batch.eta != null ? hms(s.batch.eta) : "CALC…") : "--:--:--";
+    // TIME LEFT: a live estimate once the speed is known; until then the dashes pulse.
+    const eta = $("#lcd-eta"), estimating = s.running && s.batch.eta == null;
+    eta.textContent = s.running && s.batch.eta != null ? hms(s.batch.eta) : "--:--:--";
+    eta.classList.toggle("calc", estimating);
+    eta.parentElement.title = estimating
+      ? "Estimating… the time left appears a few seconds into transcribing"
+      : s.running ? "Estimated time until the whole batch is finished" : "";
 
     const meter = $("#meter");
     if (!meter.children.length) for (let i = 0; i < 48; i++) meter.appendChild(document.createElement("i"));
@@ -341,6 +349,11 @@
       else { outCustomPending = true; renderSettings(state, state); if (!state.settings.out) chooseOutDir(); }
     });
     $("#btn-outdir").addEventListener("click", () => chooseOutDir());
+    // GitHub / Buy Me a Coffee / PayPal buttons in Help: opened in the web browser.
+    $$("[data-link]").forEach((b) => b.addEventListener("click", guard(async () => {
+      await api("/api/link", { name: b.dataset.link });
+      toast("Opening in your web browser…");
+    })));
 
     const knob = $("#knob-model");
     let dragY = null, startV = 0;

@@ -738,3 +738,38 @@ html.os-win [data-os="mac"], html:not(.os-win) [data-os="win"] { display: none !
 .rack .panel-title > .hud:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
 .rack .folder-chip { max-width: calc(100% - 7rem); }
 #queue-meta { flex: none; }
+
+/* TIME LEFT / PROGRESS never get cut off: the readout keeps its size and the
+   meter beside it gives way. While the time left is being estimated, the dashes pulse. */
+.lcd { flex: none; }
+.seg7 { white-space: nowrap; }
+.seg7.calc { animation: calc-pulse 1.6s ease-in-out infinite; }
+@keyframes calc-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .seg7.calc { animation: none; opacity: .6; } }
+
+/* Header: the title and its subtitle sit centered in the space between the logo
+   and the ENGINE / MODEL / NETWORK readouts, 10% larger than before. */
+.brand { flex: 1 1 auto; }
+.brand-text { flex: 1 1 auto; min-width: 0; text-align: center; }
+.head .chrome-text { font-size: 1.925rem; }
+@container head (max-width: 46rem) { .head .chrome-text { font-size: 1.54rem; } }
+
+/* Help › Privacy & updates: GitHub links and the support buttons. */
+.support { margin-top: 1.25rem; padding: 1.125rem 1.25rem 1rem; border-radius: var(--r); border: 1px solid var(--line);
+  background: linear-gradient(160deg, rgba(47, 107, 255, .12), rgba(140, 90, 255, .06)); }
+.support h3 { margin: 0 0 0.375rem; color: var(--cyan); font-size: 0.75rem; }
+.support h3:not(:first-child) { margin-top: 1.25rem; }
+.support p { margin: 0 0 0.75rem; }
+.support .fine { margin: 0.625rem 0 0; color: var(--dim); font-size: 0.8125rem; }
+.support-row { display: flex; flex-wrap: wrap; gap: 0.625rem; align-items: center; }
+.link-btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem; border-radius: 999px;
+  border: 1px solid rgba(160, 200, 255, .3); background: rgba(10, 20, 45, .6); color: var(--ice);
+  font: 600 0.875rem var(--sans); cursor: pointer; }
+.link-btn:hover { border-color: var(--cyan); color: #fff; background: rgba(47, 107, 255, .25); }
+.link-btn .ico { font: 700 0.8125rem var(--mono); color: var(--cyan); }
+.link-btn .ext { color: var(--dim); }
+.donate-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 999px; transition: transform .15s ease; }
+.donate-btn img { display: block; height: 3.125rem; width: auto; }
+.donate-btn:hover { transform: translateY(-1px) scale(1.03); }
+.donate-btn:focus-visible, .link-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+[data-link][hidden] { display: none !important; }

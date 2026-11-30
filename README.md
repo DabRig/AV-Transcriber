@@ -37,13 +37,14 @@
 
 | Feature | What it means for you |
 | --- | --- |
-| 🔒 **Everything stays on your computer** | Your recordings never leave your machine. Unplug the Wi-Fi and it still works. |
+| 🔒 **Everything stays on your computer** | Your recordings never leave your machine. Unplug the Wi-Fi and it still works. (The one exception is opt-in: a CLAUDE brief sends transcript text, never audio, and asks first.) |
 | 🎬 **Built for editors** | Subtitles drop straight into **Premiere Pro, CapCut and DaVinci Resolve**, plus a reels caption style for vertical video. |
 | 🎙️ **Reads what you record** | Camera `.MOV`s, `.mp4`, `.mkv`, podcasts, and **Apple Voice Memos (`.caf`)**. |
 | 📦 **Handles huge batches** | A 3 GB video uses about 50 MB of memory. Point it at a drive full of footage and walk away. |
 | ⚡ **Fast on the GPU you have** | Apple-silicon Macs use the MLX engine; Windows PCs with an NVIDIA card use CUDA. |
 | 🛟 **Never loses work** | Stop any time and START picks up where it left off. One broken file never stops the batch. |
 | 🔤 **Spells your names right** | A glossary of people, brands and products, with automatic fixes for words it keeps mishearing. |
+| 📝 **Briefs of long calls** | One click turns an hour-long call into a summary, who's who, key points, decisions, numbers, promises, next steps for each person and open questions. Free and offline (LOCAL), or best quality with Claude (online, opt-in). |
 | 💸 **Free for personal use** | No accounts, no subscriptions, no per-minute fees. Free for personal and other non-commercial use ([license](#-license)). |
 
 ---
@@ -126,6 +127,86 @@ computer. A one-minute guided tour runs the first time you open the app.
 
 ---
 
+## 📝 BRIEF: summaries of calls and voice memos
+
+<table>
+<tr>
+<td width="42%" valign="top">
+
+<img src="docs/media/brief.gif" alt="Making a brief of a made-up client call in the BRIEF tab" width="100%">
+
+</td>
+<td valign="top">
+
+After a file is transcribed, the **BRIEF** tab writes a short brief of it, saved
+as `<file>.brief.md` next to the transcript. It is made for long calls and voice
+memos with two people and no speaker labels:
+
+1. **Summary** in a few sentences
+2. **Who's who**: worked out from the words. Set **Your name** so it knows which speaker is you; it says when a guess is uncertain
+3. **Key points, decisions, numbers and promises**
+4. **Next steps** for each person, yours first
+5. **Open questions**
+6. *Optional:* a short **follow-up message** to send
+
+Pick a type: **Client call**, **Conversation / mentoring** or **General**. The
+wording of each type is in [`brief_prompts.toml`](brief_prompts.toml), a plain
+text file you can edit.
+
+| Engine | |
+| --- | --- |
+| **LOCAL · OFFLINE** (default) | Free. Runs on your computer with [Ollama](https://ollama.com) and a [Qwen3](https://ollama.com/library/qwen3) model picked for your memory. Nothing leaves your computer. Needs a one-time setup (below). |
+| **CLAUDE · ONLINE** (opt-in) | The best quality, with Anthropic's Claude (`claude-opus-5-5`). Needs internet and your own [API key](https://console.anthropic.com) (roughly 10–20 US cents per one-hour call). Sends the transcript **text**, never the audio. It asks before each brief, and the header's NETWORK light says **ONLINE · CLAUDE** while it works. |
+
+</td>
+</tr>
+</table>
+
+**The whole transcript is always read.** A 56-minute call is about 10,000 words
+(about 14,000 tokens). If a transcript is longer than the model can read at once,
+the app cuts it into parts that overlap a little, makes notes for each part, then
+writes one brief from all the notes.
+
+<details>
+<summary><b>Set up LOCAL briefs (optional, one time)</b></summary>
+
+The normal setup does **not** download the brief model, because it is large.
+When you want LOCAL briefs:
+
+- **Mac:** in Terminal, inside the project folder: `bash setup_local_ai.command`
+- **Windows:** double-click **`setup_local_ai.bat`**
+
+It installs Ollama (with Homebrew or winget), shows the model it picked and its
+size, and asks before downloading. Then click **CHECK AGAIN** on the BRIEF tab.
+The model is picked by memory: unified memory on a Mac, graphics memory (VRAM)
+on an NVIDIA PC.
+
+| Memory | Model | Download | Reads at once |
+| --- | --- | --- | --- |
+| Mac 8 GB · NVIDIA under 7 GB · no NVIDIA card | Qwen3 4B | 2.5 GB | 8k tokens |
+| NVIDIA 7–9 GB | Qwen3 8B | 5.2 GB | 12k tokens |
+| Mac 16 GB · NVIDIA 10–13 GB | Qwen3 8B | 5.2 GB | 16–24k tokens |
+| Mac 24–47 GB · NVIDIA 14–21 GB | Qwen3 14B | 9.3 GB | 24k tokens |
+| Mac 48 GB+ · NVIDIA 22 GB+ | Qwen3 30B-A3B | 19 GB | 32k tokens |
+
+The context length is set on every request, so long input is never cut off
+silently. To choose another Ollama model, set `brief_local_model` in `config.toml`.
+</details>
+
+<details>
+<summary><b>Add a Claude API key (for CLAUDE briefs)</b></summary>
+
+1. At [console.anthropic.com](https://console.anthropic.com), add a little credit under **Billing**, then create a key under **API keys**.
+2. In the BRIEF tab, choose **CLAUDE**, paste the key and click **SAVE KEY**.
+
+The key is stored only in your private app folder
+(`~/Library/Application Support/AV Transcriber` on a Mac,
+`%LOCALAPPDATA%\AV Transcriber` on Windows): never in the project folder, never
+in the log, and never shown in full again.
+</details>
+
+---
+
 ## 📼 What it reads and writes
 
 **Reads**
@@ -146,6 +227,7 @@ computer. A one-minute guided tour runs the first time you open the app.
 | `talk.mov.vtt` | Subtitles for web video players |
 | `talk.mov.docx` | A Word document with a timestamp per paragraph (export to PDF from Word or Pages) |
 | `talk.mov.json` | Full data with word-level timings. It also marks the file as finished. |
+| `talk.mov.brief.md` | Only when you make a brief: the summary, next steps and open questions ([BRIEF](#-brief-summaries-of-calls-and-voice-memos)) |
 
 Transcripts are saved **next to each video** unless you pick another folder in SETTINGS.
 
@@ -180,6 +262,8 @@ flowchart LR
 | **Memory (RAM)** | 8 GB or more | 8 GB or more |
 | **Free disk space** | About 4 GB for the app and the speech model | About 5 GB for the app, the NVIDIA engine and the speech model |
 | **Internet** | Only during setup (about 2 GB of downloads) | Only during setup (about 3.5 GB of downloads) |
+| **Optional: LOCAL briefs** | 8 GB+ memory (16 GB+ recommended), 3–20 GB more disk for the model | An NVIDIA card with 8 GB+ recommended, 3–20 GB more disk for the model |
+| **Optional: CLAUDE briefs** | Internet and a Claude API key | Internet and a Claude API key |
 
 While it works, it also needs a little room for the temporary audio of the file it's
 on (about 115 MB per hour of video). It's deleted after each file.
@@ -204,6 +288,8 @@ on (about 115 MB per hour of video). It's deleted after each file.
 
 When setup finishes you'll see a checklist of ✓ marks. If one shows ✗, the line under it says how to fix it.
 
+*Optional:* for offline briefs, run `bash setup_local_ai.command` too (see [BRIEF](#-brief-summaries-of-calls-and-voice-memos)).
+
 ## 🪟 Install on Windows
 
 > Needs **Windows 10 or 11 (64-bit)**. An **NVIDIA** graphics card makes it much faster, but it also runs on the CPU. About 15–20 minutes.
@@ -215,6 +301,8 @@ When setup finishes you'll see a checklist of ✓ marks. If one shows ✗, the l
 5. Open **AV Transcriber** from the Start menu and pin it to the taskbar.
 
 The header's ENGINE light should say **CUDA · NVIDIA GPU**. If it says **CPU**, update your NVIDIA driver (528 or newer), restart, and run `setup_windows.bat` again.
+
+*Optional:* for offline briefs, double-click `setup_local_ai.bat` too (see [BRIEF](#-brief-summaries-of-calls-and-voice-memos)).
 
 ## 🔄 Updating
 
@@ -235,7 +323,9 @@ Your transcripts are never touched: they live next to your videos (or in the fol
 1. Drag the project folder to the Trash, and remove **AV Transcriber** from your Dock.
 2. Delete the speech model (about 1.6 GB, stored separately): in Finder press **⌘⇧G**, paste `~/.cache`, press Enter, and move the **huggingface** folder to the Trash. Skip this if another AI app on your Mac uses it.
 3. *Optional:* setup installed FFmpeg and Python with Homebrew. If nothing else needs them, run `brew uninstall ffmpeg python@3.12` in Terminal.
-4. Empty the Trash.
+4. If you set up LOCAL briefs: run `brew services stop ollama && brew uninstall ollama`, and move `~/.ollama` (the models) to the Trash.
+5. If you saved a Claude API key: move `~/Library/Application Support/AV Transcriber` to the Trash.
+6. Empty the Trash.
 </details>
 
 <details>
@@ -243,8 +333,8 @@ Your transcripts are never touched: they live next to your videos (or in the fol
 
 1. Delete the **AV Transcriber** folder and the Desktop shortcut. For the Start menu entry: right-click **AV Transcriber** in the Start menu › **Open file location**, and delete the shortcut there.
 2. Delete the speech model (about 1.6 GB, stored separately): paste `%USERPROFILE%\.cache` into File Explorer's address bar, press Enter, and delete the **huggingface** folder. Skip this if another AI app on your PC uses it.
-3. Delete the app's log folder: paste `%LOCALAPPDATA%\AV Transcriber` into the address bar and delete it.
-4. *Optional:* setup installed FFmpeg and Python with winget. If nothing else needs them, open **Terminal** or **PowerShell** and run `winget uninstall Gyan.FFmpeg` and `winget uninstall Python.Python.3.12`.
+3. Delete the app's log and key folder: paste `%LOCALAPPDATA%\AV Transcriber` into the address bar and delete it.
+4. *Optional:* setup installed FFmpeg and Python with winget. If nothing else needs them, open **Terminal** or **PowerShell** and run `winget uninstall Gyan.FFmpeg` and `winget uninstall Python.Python.3.12`. If you set up LOCAL briefs, also run `winget uninstall Ollama.Ollama` and delete `%USERPROFILE%\.ollama` (the models).
 </details>
 
 ---
@@ -269,6 +359,10 @@ Your transcripts are never touched: they live next to your videos (or in the fol
 No. The internet is used only during setup, to install the tools and download the
 model once. After that the app works fully offline and turns off the model
 library's usage statistics.
+
+The one opt-in exception is a **CLAUDE** brief: when you choose it and confirm,
+the transcript text (never the audio) is sent to Anthropic. LOCAL briefs stay on
+your computer.
 </details>
 
 <details>
@@ -344,6 +438,8 @@ Hover over the status to see why. The details are also in the LOG tab and in
 Yes. On a Mac run `./Transcribe.command "/path/to/folder"`; on Windows run
 `Transcribe.bat "C:\path\to\folder"`. Add `--help` to see every option, such as
 `--boost-quiet`, `--captions reels`, `--out`, `--recursive` and `--force`.
+Add `--brief local` (or `--brief claude`) to also write a brief of each file.
+`python -m avtool.brief --help` makes briefs of transcripts you already have.
 </details>
 
 ---
@@ -358,14 +454,20 @@ avtool/media.py          scan, ffprobe, streamed ffmpeg audio extraction
 avtool/backends.py       engine choice: mlx-whisper / faster-whisper / test engine
 avtool/text.py           glossary, phantom-line clean-up, captions, paragraphs
 avtool/writers.py        txt / timestamped / srt / vtt / docx / json, atomic writes
+avtool/brief.py          BRIEF: transcript -> overlapping parts -> notes -> brief (.brief.md)
+avtool/brief_engines.py  LOCAL (Ollama on 127.0.0.1, num_ctx per request) and CLAUDE (anthropic SDK)
+avtool/appdata.py        per-user app data folder; the Claude API key lives there
+brief_prompts.toml       the brief types and their wording (user-editable)
 samples/make_samples.py  builds a test clip for every format
 tests/                   python -m pytest -q
 ```
 
 The tests run without downloading a model: a stand-in engine covers the whole
 pipeline, and `tests/test_engine.py` runs the real faster-whisper engine with a
-tiny model built locally. Set `AVTOOL_DEMO=1` to run the app with sample text
-for screenshots. Design notes: [docs/DESIGN.md](docs/DESIGN.md). History:
+tiny model built locally. `tests/test_brief.py` covers briefs with stand-in
+engines (no network, no model), including transcripts far longer than the
+context. Set `AVTOOL_DEMO=1` to run the app with sample text and a made-up
+brief for screenshots. Design notes: [docs/DESIGN.md](docs/DESIGN.md). History:
 [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ---
@@ -375,6 +477,8 @@ for screenshots. Design notes: [docs/DESIGN.md](docs/DESIGN.md). History:
 - [OpenAI Whisper](https://github.com/openai/whisper) (MIT): the speech model.
 - [mlx-whisper](https://github.com/ml-explore/mlx-examples) (MIT) and [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT): the engines.
 - [FFmpeg](https://ffmpeg.org): reads every media format.
+- [Ollama](https://github.com/ollama/ollama) (MIT) and [Qwen3](https://github.com/QwenLM/Qwen3) (Apache-2.0): LOCAL briefs.
+- [Anthropic Python SDK](https://github.com/anthropics/anthropic-sdk-python) (MIT): CLAUDE briefs.
 - [pywebview](https://github.com/r0x0r/pywebview) (BSD): the native app window.
 - [Inter](https://github.com/rsms/inter) typeface (SIL OFL 1.1), bundled for the app's lettering.
 - [Buzz](https://github.com/chidiwilliams/buzz) (MIT) and [Vibe](https://github.com/thewh1teagle/vibe) (MIT) inspired the engine choice and the reels caption preset. Ideas only; no code was copied.

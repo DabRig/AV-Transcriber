@@ -3,7 +3,7 @@
 #
 # Downloads the newest code from GitHub, copies it over this folder, then runs
 # the setup again (which only installs what's new). Your glossary.txt,
-# config.toml, app settings, transcripts and the .venv folder are kept.
+# config.toml, brief_prompts.toml, app settings, transcripts and the .venv folder are kept.
 
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
@@ -22,14 +22,14 @@ try {
         throw "The download looks wrong; nothing was changed."
     }
     # Personal files are only copied if they don't exist here yet.
-    foreach ($keep in @("glossary.txt", "config.toml")) {
+    foreach ($keep in @("glossary.txt", "config.toml", "brief_prompts.toml")) {
         if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $keep))) {
             Copy-Item -LiteralPath (Join-Path $new.FullName $keep) -Destination $PSScriptRoot
         }
     }
     robocopy $new.FullName $PSScriptRoot /E /NFL /NDL /NJH /NJS /NP `
         /XD (Join-Path $new.FullName ".venv") (Join-Path $new.FullName "samples\clips") `
-        /XF glossary.txt config.toml gui_settings.json | Out-Null
+        /XF glossary.txt config.toml brief_prompts.toml gui_settings.json | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying the new files failed." }
     Write-Host "  OK  Code updated" -ForegroundColor Green
 }

@@ -81,7 +81,7 @@ bold "Step 4/5 · Downloading the Whisper model (one time, about 1.6 GB)"
 bold "Step 5/5 · Building the AV Transcriber app, making test clips, checking everything"
 .venv/bin/python -m avtool.gui.make_app >/dev/null && ok "\"AV Transcriber.app\" built (in this folder — drag it to your Dock)"
 .venv/bin/python samples/make_samples.py >/dev/null && ok "Test clips made in samples/clips"
-chmod +x Transcribe.command setup_mac.command update.command 2>/dev/null || true
+chmod +x Transcribe.command setup_mac.command update.command setup_local_ai.command 2>/dev/null || true
 trap - ERR
 .venv/bin/python transcribe.py --check || true
 

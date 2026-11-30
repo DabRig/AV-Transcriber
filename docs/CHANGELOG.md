@@ -2,6 +2,48 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.2.0 — BRIEF: summaries of finished transcripts
+
+- **New BRIEF tab.** Turns a finished transcript into a short brief, saved as
+  `<file>.brief.md` next to the other outputs (or in the custom output folder):
+  summary, who's who, key points, decisions, numbers/dates/money, promises, next
+  steps per person (the user's first), open questions and, if wanted, a draft
+  follow-up message. OPEN / COPY / SHOW IN FINDER buttons, live progress, and
+  the brief appears as it is written.
+- **Who's who without speaker labels:** the AI infers speakers from the words.
+  Set **Your name** so it knows which speaker is you; it marks uncertain guesses.
+- **Brief types:** Client call, Conversation / mentoring and General. Their
+  wording lives in one plain text file, `brief_prompts.toml`, which updates never
+  overwrite.
+- **Two engines, one switch:**
+  - **LOCAL · OFFLINE** (default, free): Ollama on 127.0.0.1 with a Qwen3 model
+    picked by memory (VRAM on NVIDIA, unified memory on a Mac). The context
+    length is set on every request. A transcript longer than the context is read
+    in overlapping parts, each part becomes notes, and the notes are combined.
+    If a part still fills the context, it retries with smaller parts.
+    Opt-in setup: `setup_local_ai.command` (Mac, Homebrew) and
+    `setup_local_ai.bat` (Windows, winget) install Ollama and ask before the
+    one-time model download (2.5–19 GB). The normal setup downloads nothing extra.
+  - **CLAUDE · ONLINE** (opt-in): the official `anthropic` SDK (pinned),
+    `claude-opus-5-5`, streaming. The API key is entered in the app and kept
+    only in the per-user app data folder (never in the project folder, never
+    logged, never sent to the page in full). Before each brief the app shows
+    that the transcript text (never audio) goes to Anthropic. Plain-language
+    errors for a missing or bad key, no internet, rate limits, no credit and
+    refusals.
+- **Honest NETWORK readout:** it turns amber and says ONLINE · CLAUDE while a
+  Claude brief runs, and ONLINE · DOWNLOAD while the local model downloads.
+- **Make a brief after transcribing** switch. LOCAL briefs wait until the batch
+  is finished, so they don't compete with Whisper for the GPU. One failed brief
+  never stops the next.
+- **Command line:** `transcribe.py --brief local|claude [--brief-type client]`, and
+  `python -m avtool.brief` for transcripts you already have (`--setup`, `--status`).
+- Help Center: a new Brief section, troubleshooting and FAQ entries; the tour
+  mentions BRIEF. On a narrow side panel the five tab names shorten.
+- Tests: `tests/test_brief.py` (stand-in engines and a fake local Ollama server,
+  no network): full coverage of long transcripts, API key storage, route
+  security, the online confirmation, and the tab itself.
+
 ## 2.1.1 — Time left, a deeper sky, support links
 
 - **Fixed: TIME LEFT stayed on "CALC…"** until the first file finished, which
@@ -97,14 +139,17 @@ All notable changes to AV Transcriber. Newest first.
 - the **real faster-whisper engine** with a tiny randomly-initialised model built
   on the fly (its words are gibberish by design; it proves the plumbing);
 - the app's local server: security checks, queue, start/stop/resume, settings,
-  glossary, viewer.
+  glossary, viewer;
+- briefs, with stand-in LOCAL and CLAUDE engines (no network, no model).
 
 The Mac engine (mlx-whisper) was checked the same way with a tiny random MLX model.
 Real-model accuracy and speed are checked by hand on Apple-silicon and NVIDIA machines.
 
 ## Known limits
 
-- No speaker labels yet (who said what).
+- No speaker labels yet (who said what). Briefs infer who's who from the words.
+- Briefs are written by an AI: names, numbers and dates should be checked
+  against the transcript. LOCAL models are smaller than Claude and less exact.
 - On Windows, drag and drop works for files; use **＋ FOLDER** for folders.
 - `.caf` files with AAC audio are read the same way as the tested codecs, but
   couldn't be generated for the automated tests.

@@ -148,6 +148,7 @@ def main(argv=None) -> int:
 
     # Window closed: if a batch is running, stop it cleanly (temp audio removed,
     # no half-written files) before quitting.
+    app.briefs.request_stop()  # a brief in progress is simply not saved
     if app.running:
         app.request_stop()
         if app.thread:

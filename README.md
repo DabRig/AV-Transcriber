@@ -172,8 +172,9 @@ writes one brief from all the notes.
 <details>
 <summary><b>Set up LOCAL briefs (optional, one time)</b></summary>
 
-The normal setup does **not** download the brief model, because it is large.
-When you want LOCAL briefs:
+The normal setup does **not** download the brief model without asking, because
+it is large. At the end of setup (and of every update) it asks
+"Set up LOCAL briefs now?": type **Y** to do it then. Or, any time:
 
 - **Mac:** in Terminal, inside the project folder: `bash setup_local_ai.command`
 - **Windows:** double-click **`setup_local_ai.bat`**
@@ -290,7 +291,7 @@ on (about 115 MB per hour of video). It's deleted after each file.
 
 When setup finishes you'll see a checklist of ✓ marks. If one shows ✗, the line under it says how to fix it.
 
-*Optional:* for offline briefs, run `bash setup_local_ai.command` too (see [BRIEF](#-brief-summaries-of-calls-and-voice-memos)).
+*Optional:* at the end, setup offers to set up offline briefs (it asks first, and you can say no). Later: `bash setup_local_ai.command` (see [BRIEF](#-brief-summaries-of-calls-and-voice-memos)).
 
 ## 🪟 Install on Windows
 
@@ -304,7 +305,7 @@ When setup finishes you'll see a checklist of ✓ marks. If one shows ✗, the l
 
 The header's ENGINE light should say **CUDA · NVIDIA GPU**. If it says **CPU**, update your NVIDIA driver (528 or newer), restart, and run `setup_windows.bat` again.
 
-*Optional:* for offline briefs, double-click `setup_local_ai.bat` too (see [BRIEF](#-brief-summaries-of-calls-and-voice-memos)).
+*Optional:* at the end, setup offers to set up offline briefs (it asks first, and you can say no). Later: double-click `setup_local_ai.bat` (see [BRIEF](#-brief-summaries-of-calls-and-voice-memos)).
 
 ## 🔄 Updating
 

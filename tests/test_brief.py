@@ -476,8 +476,11 @@ def test_scripts_keep_personal_files_and_windows_line_endings():
     for bat in ROOT.glob("*.bat"):
         raw = bat.read_bytes()
         assert raw.count(b"\r\n") == raw.count(b"\n"), bat.name  # CRLF on every line
-    assert "brief_prompts.toml" not in (ROOT / "setup_mac.command").read_text()  # normal setup: no model download
-    assert "ollama" not in (ROOT / "setup_windows.ps1").read_text().lower()
+    # The normal setup only OFFERS local AI: nothing large downloads without a "Y".
+    win_setup = (ROOT / "setup_windows.ps1").read_text()
+    mac_setup = (ROOT / "setup_mac.command").read_text()
+    assert "winget install --id Ollama" not in win_setup and "brew install ollama" not in mac_setup
+    assert 'if ($answer -match "^[Yy]")' in win_setup and '"$ANSWER" =~ ^[Yy]' in mac_setup
 
 
 def test_panel_split_setting(app):

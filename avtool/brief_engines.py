@@ -302,6 +302,8 @@ class OllamaEngine:
     def __init__(self, model: LocalModel):
         self.model = model
         self.context_tokens = model.context
+        self.speed_key = "local:" + model.name
+        self.last_stats: Optional[dict] = None  # measured speeds of the last request (for TIME LEFT)
 
     def complete(self, system: str, user: str, max_tokens: int, on_text: OnText,
                  stop: threading.Event) -> str:
@@ -344,6 +346,15 @@ class OllamaEngine:
         except TimeoutError as exc:
             raise BriefError("The local AI took too long to answer. Try a shorter brief type, "
                              "or CLAUDE.") from exc
+        # Ollama reports how long reading (prompt) and writing took, in nanoseconds.
+        # Loading the model into memory counts as reading: the user waits for both.
+        ns = 1e9
+        self.last_stats = {
+            "read_tokens": final.get("prompt_eval_count", 0),
+            "read_seconds": (final.get("prompt_eval_duration", 0) + final.get("load_duration", 0)) / ns,
+            "write_tokens": final.get("eval_count", 0),
+            "write_seconds": final.get("eval_duration", 0) / ns,
+        }
         # Honesty check: if the prompt used the whole context, Ollama dropped part of it.
         if final.get("prompt_eval_count", 0) >= self.context_tokens - 16:
             raise ContextOverflow("The transcript part was too long for the local model.")
@@ -385,6 +396,8 @@ class ClaudeEngine:
         self.model = model
         self._client = client
         self._key = api_key
+        self.speed_key = "claude:" + model
+        self.last_stats: Optional[dict] = None
 
     def _make_client(self):
         if self._client is None:
@@ -398,6 +411,7 @@ class ClaudeEngine:
     def complete(self, system: str, user: str, max_tokens: int, on_text: OnText,
                  stop: threading.Event) -> str:
         client = self._make_client()
+        started, first_text, chars = time.time(), None, 0
         try:
             with client.beta.messages.stream(
                 model=self.model,
@@ -415,8 +429,19 @@ class ClaudeEngine:
                     if event.type == "content_block_start" and getattr(event.content_block, "type", "") == "fallback":
                         on_text("\x00reset")  # the preview restarts with the fallback model's text
                     elif event.type == "content_block_delta" and getattr(event.delta, "type", "") == "text_delta":
+                        first_text = first_text or time.time()
+                        chars += len(event.delta.text)
                         on_text(event.delta.text)
                 message = stream.get_final_message()
+            ended = time.time()
+            usage = getattr(message, "usage", None)
+            if first_text:  # reading (and thinking) = until the first word; writing = after it
+                self.last_stats = {
+                    "read_tokens": getattr(usage, "input_tokens", 0) or len(user) / 3,
+                    "read_seconds": first_text - started,
+                    "write_tokens": chars / 3,
+                    "write_seconds": ended - first_text,
+                }
         except BriefError:
             raise
         except Exception as exc:  # anthropic.* errors -> plain words

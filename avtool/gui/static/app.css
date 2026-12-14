@@ -865,11 +865,24 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
    (a long folder path used to push the row status and buttons out of view). */
 .rack, .side { grid-template-columns: minmax(0, 1fr); }
 
-/* Drop zone (V2.2.2): text keeps clear of the dashed edge at any panel width,
-   and the S logo tumbles slowly toward the viewer inside its orbits: a 3D turn
-   around its horizontal middle, top edge coming forward (still when Reduce motion is on). */
+/* Drop zone (V2.2.2): text keeps clear of the dashed edge at any panel width.
+   The S logo spins 360° from left to right inside its orbits, like a coin: a 3D
+   turn around its vertical middle, the left edge coming forward (V2.2.4). It is
+   still when Reduce motion is on. */
 .drop-inner { padding: 1.5rem clamp(1.25rem, 8%, 3rem); text-align: center; }
 .drop-title, .drop-sub { text-wrap: balance; }
 .planet { perspective: 28rem; }
-.planet .mark { animation: logo-tumble 12s linear infinite; backface-visibility: visible; }
-@keyframes logo-tumble { from { transform: rotateX(0deg); } to { transform: rotateX(-360deg); } }
+.planet .mark { animation: logo-spin-y 8s linear infinite; backface-visibility: visible; }
+@keyframes logo-spin-y { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+
+/* BRIEF progress (V2.2.5): PROGRESS · ELAPSED · TIME LEFT, like the transport's readout.
+   While the AI is reading (no words yet) the bar shimmers, so it never looks stuck. */
+.brief-clock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem; background: #01050f; border: 1px solid var(--line); box-shadow: inset 0 1px 0.25rem rgba(0, 0, 0, .8); }
+.brief-cell { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.brief-cell .seg7 { font-size: 1.05rem; }
+.brief-bar { position: relative; }
+.brief-bar.reading::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(160, 220, 255, .35), transparent); background-size: 40% 100%;
+  background-repeat: no-repeat; animation: shimmer 1.6s linear infinite; }
+@keyframes shimmer { from { background-position: -40% 0; } to { background-position: 140% 0; } }

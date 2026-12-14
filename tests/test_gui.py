@@ -240,3 +240,23 @@ def test_help_links_open_only_known_addresses(app, monkeypatch):
     links = call(app, "/api/state")["links"]
     assert "github" in links and "coffee" in links
     assert ("paypal" in links) == bool(srv.LINKS["paypal"])  # hidden until it has an address
+
+
+def test_file_picker_filters_are_valid_for_pywebview():
+    """V2.2.x bug: '＋ FILES' failed on Windows with 'Video & audio (…) is not a
+    valid file filter' — pywebview allows only [A-Za-z0-9_ ] before the brackets."""
+    import re
+    from avtool.gui.app import media_file_types
+    from avtool.media import SUPPORTED_EXTS
+    try:
+        from webview.util import parse_file_type  # the real check, when pywebview is installed
+    except ImportError:
+        rule = r'^([\w ]+)\((\*(?:\.(?:\w+|\*))*(?:;\*(?:\.(?:\w+|\*))*)*)\)$'  # pywebview 6.2.1's rule
+
+        def parse_file_type(text):
+            if not re.search(rule, text):
+                raise ValueError(f"{text} is not a valid file filter")
+    for f in media_file_types():
+        parse_file_type(f)
+    first = media_file_types()[0]
+    assert all(f"*{e}" in first and f"*{e.upper()}" in first for e in SUPPORTED_EXTS)

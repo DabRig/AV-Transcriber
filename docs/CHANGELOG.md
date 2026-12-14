@@ -2,6 +2,14 @@
 
 All notable changes to AV Transcriber. Newest first.
 
+## 2.2.6 — ＋ FILES works again
+
+- **Fixed:** clicking **＋ FILES** showed "Video & audio (*.mov;…) is not a
+  valid file filter" and added nothing. The app window's file picker
+  (pywebview) doesn't allow "&" in the filter's name. It is now "Video and
+  audio files", built from the list of supported formats, and a test checks
+  it against pywebview's own rule. Drag and drop and ＋ FOLDER were not affected.
+
 ## 2.2.5 — Brief progress and time left, a coin-spin logo
 
 - The BRIEF tab now shows **PROGRESS · ELAPSED · TIME LEFT** while a brief is

@@ -61,13 +61,24 @@ def _window_size(webview) -> tuple[int, int]:
     return max(width, 1000), max(height, 660)
 
 
+def media_file_types() -> tuple[str, str]:
+    """Filters for the ＋ FILES picker, built from the supported formats.
+
+    pywebview accepts only letters, digits, spaces and "_" in the description
+    before the brackets. V2.2.x used "Video & audio (…)", and the "&" made every
+    ＋ FILES click fail with "… is not a valid file filter"."""
+    from ..media import SUPPORTED_EXTS
+    exts = sorted(SUPPORTED_EXTS)
+    patterns = ";".join(f"*{e}" for e in exts) + ";" + ";".join(f"*{e.upper()}" for e in exts)
+    return (f"Video and audio files ({patterns})", "All files (*.*)")
+
+
 def _webview_dialogs(window):
     import webview
     dialog = getattr(webview, "FileDialog", None)
     open_kind = dialog.OPEN if dialog else webview.OPEN_DIALOG
     folder_kind = dialog.FOLDER if dialog else webview.FOLDER_DIALOG
-    media = ("Video & audio (*.mov;*.MOV;*.mp4;*.MP4;*.mkv;*.webm;*.wmv;*.mp3;*.wav;*.flac;*.aac;*.m4a;*.caf;*.CAF)",
-             "All files (*.*)")
+    media = media_file_types()
 
     def choose(kind: str) -> list[str]:
         if kind in ("folder", "outdir"):

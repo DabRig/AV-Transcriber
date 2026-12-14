@@ -1,7 +1,7 @@
 """AV Transcriber — free, offline batch transcription for video and audio files."""
 
 APP_NAME = "AV Transcriber"
-__version__ = "2.2.5"  # V2.2.5: BRIEF progress, elapsed time and time left
+__version__ = "2.2.6"  # V2.2.6: fix the ＋ FILES picker ("not a valid file filter")
 
 # Links shown in Help › Privacy & updates. The app only ever opens these, in the
 # computer's normal web browser.
